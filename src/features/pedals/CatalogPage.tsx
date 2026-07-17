@@ -1,0 +1,299 @@
+import * as React from "react"
+import { useQuery } from "@tanstack/react-query"
+import {
+  AlertCircle,
+  Boxes,
+  Loader2,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { useI18n } from "@/i18n/useI18n"
+import { cn } from "@/lib/utils"
+
+import { getPedalTypeLabel, getToneTagLabel } from "./pedal-copy"
+import { PedalCard } from "./PedalCard"
+import { getPedalTypeColorStyle } from "./pedal-type-colors"
+import type { PedalFilters } from "./pedals.types"
+import { catalogFiltersQueryOptions, pedalsListQueryOptions } from "./queries"
+import { ToneBoxBrand } from "./ToneBoxBrand"
+
+interface CatalogUrlState {
+  query: string
+  selectedToneTag?: string
+  selectedType?: string
+}
+
+function readCatalogUrlState(): CatalogUrlState {
+  const searchParams = new URLSearchParams(window.location.search)
+
+  return {
+    query: searchParams.get("q") ?? "",
+    selectedToneTag: searchParams.get("tone") || undefined,
+    selectedType: searchParams.get("type") || undefined,
+  }
+}
+
+function writeCatalogUrlState(
+  state: CatalogUrlState,
+  mode: "push" | "replace"
+) {
+  const url = new URL(window.location.href)
+
+  const entries = [
+    ["q", state.query.trim()],
+    ["tone", state.selectedToneTag],
+    ["type", state.selectedType],
+  ] as const
+
+  entries.forEach(([key, value]) => {
+    if (value) {
+      url.searchParams.set(key, value)
+    } else {
+      url.searchParams.delete(key)
+    }
+  })
+
+  window.history[mode === "replace" ? "replaceState" : "pushState"](
+    null,
+    "",
+    `${url.pathname}${url.search}${url.hash}`
+  )
+}
+
+function FilterButton({
+  active,
+  children,
+  pedalType,
+  onClick,
+}: {
+  active: boolean
+  children: React.ReactNode
+  pedalType?: string
+  onClick: () => void
+}) {
+  return (
+    <Button
+      aria-pressed={active}
+      className={cn(
+        "min-h-11 rounded-full px-4",
+        pedalType && "hover:brightness-110",
+        active &&
+          !pedalType &&
+          "border-foreground bg-foreground text-background hover:bg-foreground/90"
+      )}
+      onClick={onClick}
+      style={pedalType ? getPedalTypeColorStyle(pedalType, active) : undefined}
+      type="button"
+      variant="outline"
+    >
+      {children}
+    </Button>
+  )
+}
+
+export function CatalogPage({
+  onNavigate,
+}: {
+  onNavigate: (path: string) => void
+}) {
+  const { t } = useI18n()
+  const [urlState, setUrlState] =
+    React.useState<CatalogUrlState>(readCatalogUrlState)
+  const urlStateRef = React.useRef(urlState)
+  const { query, selectedToneTag, selectedType } = urlState
+  const deferredQuery = React.useDeferredValue(query)
+
+  const updateUrlState = React.useCallback(
+    (update: Partial<CatalogUrlState>, mode: "push" | "replace" = "push") => {
+      const next = { ...urlStateRef.current, ...update }
+      urlStateRef.current = next
+      writeCatalogUrlState(next, mode)
+      setUrlState(next)
+    },
+    []
+  )
+
+  React.useEffect(() => {
+    const handlePopState = () => {
+      const next = readCatalogUrlState()
+      urlStateRef.current = next
+      setUrlState(next)
+    }
+
+    window.addEventListener("popstate", handlePopState)
+    return () => window.removeEventListener("popstate", handlePopState)
+  }, [])
+
+  const filters = React.useMemo<PedalFilters>(
+    () => ({
+      type: selectedType,
+      toneTag: selectedToneTag,
+      q: deferredQuery.trim(),
+      availableOnly: true,
+    }),
+    [deferredQuery, selectedToneTag, selectedType]
+  )
+
+  const catalogFiltersQuery = useQuery(catalogFiltersQueryOptions())
+  const pedalsQuery = useQuery(pedalsListQueryOptions(filters))
+  const toneTags = catalogFiltersQuery.data?.toneTags ?? []
+  const pedalTypes = catalogFiltersQuery.data?.pedalTypes ?? []
+  const pedals = pedalsQuery.data ?? []
+  const error = catalogFiltersQuery.error ?? pedalsQuery.error
+  const errorMessage = error instanceof Error ? error.message : null
+  const errorTitle = catalogFiltersQuery.error
+    ? t("catalog.filtersFailed")
+    : t("catalog.requestFailed")
+
+  const refreshPedals = React.useCallback(() => {
+    void catalogFiltersQuery.refetch()
+    void pedalsQuery.refetch()
+  }, [catalogFiltersQuery, pedalsQuery])
+
+  const isLoading = catalogFiltersQuery.isPending || pedalsQuery.isPending
+
+  return (
+    <main className="min-h-svh bg-background text-foreground" id="main-content">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-7 px-4 py-5 sm:px-6 lg:px-8">
+        <header className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
+          <ToneBoxBrand />
+          <div
+            aria-live="polite"
+            className="flex items-center gap-2 text-sm text-muted-foreground"
+          >
+            <Boxes aria-hidden="true" className="size-4" />
+            <span>{t("catalog.loaded", { count: pedals.length })}</span>
+          </div>
+        </header>
+
+        <section className="grid gap-3">
+          <label className="grid gap-2">
+            <span className="text-sm font-medium">
+              {t("catalog.searchLabel")}
+            </span>
+            <span className="relative block border border-input bg-background transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 motion-reduce:transition-none">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                autoComplete="off"
+                className="h-12 w-full bg-transparent px-9 text-sm outline-none placeholder:text-muted-foreground"
+                name="catalog-search"
+                onChange={(event) =>
+                  updateUrlState({ query: event.target.value }, "replace")
+                }
+                placeholder={t("catalog.searchPlaceholder")}
+                type="search"
+                value={query}
+              />
+            </span>
+          </label>
+        </section>
+
+        <section className="grid gap-3">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <SlidersHorizontal aria-hidden="true" className="size-4" />
+            {t("catalog.filters")}
+          </div>
+          <fieldset className="flex flex-wrap gap-2">
+            <legend className="sr-only">{t("catalog.typeFilters")}</legend>
+            <FilterButton
+              active={selectedType === undefined}
+              onClick={() => updateUrlState({ selectedType: undefined })}
+            >
+              {t("catalog.allTypes")}
+            </FilterButton>
+            {pedalTypes.map((type) => (
+              <FilterButton
+                active={selectedType === type.slug}
+                key={type.id}
+                onClick={() => updateUrlState({ selectedType: type.slug })}
+                pedalType={type.slug}
+              >
+                {getPedalTypeLabel(type, t)}
+              </FilterButton>
+            ))}
+          </fieldset>
+          <fieldset className="flex flex-wrap gap-2">
+            <legend className="sr-only">{t("catalog.toneFilters")}</legend>
+            <FilterButton
+              active={selectedToneTag === undefined}
+              onClick={() => updateUrlState({ selectedToneTag: undefined })}
+            >
+              {t("catalog.allTones")}
+            </FilterButton>
+            {toneTags.map((tag) => (
+              <FilterButton
+                active={selectedToneTag === tag.slug}
+                key={tag.id}
+                onClick={() => updateUrlState({ selectedToneTag: tag.slug })}
+              >
+                {getToneTagLabel(tag, t)}
+              </FilterButton>
+            ))}
+          </fieldset>
+        </section>
+
+        {error ? (
+          <section
+            className="flex flex-col items-start gap-3 border border-destructive/30 bg-destructive/10 p-4 text-sm"
+            role="alert"
+          >
+            <div className="flex items-center gap-2 font-medium text-destructive">
+              <AlertCircle aria-hidden="true" className="size-4" />
+              {errorTitle}
+            </div>
+            <p className="text-muted-foreground">
+              {errorMessage ?? t("catalog.requestFailed")}
+            </p>
+            <Button
+              onClick={refreshPedals}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              <RefreshCw aria-hidden="true" />
+              {t("catalog.retry")}
+            </Button>
+          </section>
+        ) : null}
+
+        {isLoading ? (
+          <section className="grid min-h-64 place-items-center border border-dashed border-border">
+            <div
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+              role="status"
+            >
+              <Loader2
+                aria-hidden="true"
+                className="size-4 animate-spin motion-reduce:animate-none"
+              />
+              {t("catalog.loading")}
+            </div>
+          </section>
+        ) : pedals.length === 0 ? (
+          <section className="grid min-h-64 place-items-center border border-dashed border-border p-6 text-center">
+            <div className="max-w-sm">
+              <h2 className="text-lg font-semibold">
+                {t("catalog.emptyTitle")}
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {t("catalog.emptyBody")}
+              </p>
+            </div>
+          </section>
+        ) : (
+          <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {pedals.map((pedal) => (
+              <PedalCard key={pedal.id} onNavigate={onNavigate} pedal={pedal} />
+            ))}
+          </section>
+        )}
+      </div>
+    </main>
+  )
+}

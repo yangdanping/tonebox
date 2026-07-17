@@ -1,5 +1,7 @@
 # ToneBox Catalog Visual Refresh Design
 
+> Historical design record. The Tone Lab references below were superseded on 2026-07-17 when the simulated listening feature was removed. The generated blueprint direction is now considered a temporary fallback, not an accepted product-media target; see `2026-07-17-tonebox-stabilization-milestone-design.md`.
+
 ## Goal
 
 Refresh the catalog and detail UI with square interface borders, a compact ToneBox

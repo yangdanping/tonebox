@@ -1,71 +1,73 @@
-# ToneBox Pedal Blueprint Media Implementation Plan
+# ToneBox 踏板蓝图媒体实现计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> 历史实施记录：2026-07-17 起，生成蓝图只作为临时回退，不再是已接受的产品媒体方向；旧交互 callout 计划不再是待办。当前决策见 `../specs/2026-07-17-tonebox-stabilization-milestone-design.md`。
 
-**Goal:** Replace the temporary pedal placeholder with a real-image-first media layer and a Boss RV-6 inspired industrial blueprint fallback for catalog cards and detail pages.
+> **面向 Agent 执行者：** 必须使用的子技能：superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans，按任务逐步实施本计划。步骤使用复选框（`- [ ]`）语法以便跟踪进度。
 
-**Architecture:** Add a small data-driven SVG blueprint system under `src/features/pedals`, keeping the existing catalog API and React Query flow unchanged. Use pure TypeScript helpers for template selection and projection math, then layer React components for image fallback, static thumbnails, detail callouts, and constrained yaw dragging. Build in two milestones: first make static media replacement safe and reviewable, then add detail interactivity.
+**目标：** 用「真实图片优先」的媒体层，以及受 Boss RV-6 启发的工业风蓝图回退方案，替换临时踏板占位图，用于目录卡片与详情页。
 
-**Tech Stack:** React 19, TypeScript, Vite 8, Tailwind CSS 4 utilities, Vitest, Testing Library, jsdom, pnpm.
+**架构：** 在 `src/features/pedals` 下新增小型数据驱动的 SVG 蓝图系统，保持现有目录 API 与 React Query 流程不变。用纯 TypeScript 辅助函数处理模板选择与投影数学，再用 React 组件分层实现：图片回退、静态缩略图、详情标注，以及受限的水平拖拽偏航。分两个里程碑交付：先让静态媒体替换安全且可评审，再添加详情页交互。
+
+**技术栈：** React 19、TypeScript、Vite 8、Tailwind CSS 4 工具类、Vitest、Testing Library、jsdom、pnpm。
 
 ---
 
-## File Structure
+## 文件结构
 
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-blueprint-templates.ts`
-  - Create template types, the `boss-rv-6` template, and a generic compact fallback.
-  - Store controls, structural callouts, body proportions, label copy, and default callout order.
+  - 创建模板类型、`boss-rv-6` 模板，以及通用紧凑回退模板。
+  - 存储控件、结构标注、机身比例、标签文案与默认标注顺序。
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-blueprint-geometry.ts`
-  - Create deterministic projection helpers for 45-degree blueprint points and bounded yaw changes.
-  - Keep math testable outside React.
+  - 创建用于 45 度蓝图点位与有界偏航变化的确定性投影辅助函数。
+  - 将数学逻辑与 React 分离，便于单独测试。
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-visual-config.ts`
-  - Create safe template resolution from `Pedal` data and `visualConfig`.
+  - 基于 `Pedal` 数据与 `visualConfig` 创建安全的模板解析逻辑。
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-blueprint.test.ts`
-  - Create unit tests for template resolution, invalid config handling, and projection behavior.
+  - 为模板解析、无效配置处理与投影行为编写单元测试。
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprint.tsx`
-  - Create the SVG blueprint renderer for `thumbnail` and `detail` variants.
+  - 创建适用于 `thumbnail` 与 `detail` 两种变体的 SVG 蓝图渲染器。
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprintCallouts.tsx`
-  - Create detail-only callout rendering and interaction state.
+  - 创建仅用于详情页的标注渲染与交互状态。
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalMedia.tsx`
-  - Create the media entry point that chooses real image or blueprint fallback.
+  - 创建媒体入口组件，在真实图片与蓝图回退之间做选择。
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalVisual.tsx`
-  - Replace or reduce to a compatibility wrapper around `PedalMedia`, then remove direct old placeholder logic.
+  - 替换或精简为围绕 `PedalMedia` 的兼容包装层，并移除旧的占位逻辑。
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalCard.tsx`
-  - Use `PedalMedia` with `variant="thumbnail"`.
+  - 使用 `PedalMedia`，`variant="thumbnail"`。
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalDetailPage.tsx`
-  - Use `PedalMedia` with `variant="detail"`.
+  - 使用 `PedalMedia`，`variant="detail"`。
 - `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/components.test.tsx`
-  - Add media and blueprint component coverage near the existing catalog/detail tests.
+  - 在现有目录/详情测试附近补充媒体与蓝图组件测试。
 
-## Milestone Policy
+## 里程碑策略
 
-Implementation should use `@test-driven-development` for each behavior change, `@frontend-design` for the SVG/media UI work, `@browser:browser` for the milestone visual checks, and `@verification-before-completion` before claiming any milestone or final completion.
+每个行为变更应使用 `@test-driven-development`；SVG/媒体 UI 工作使用 `@frontend-design`；里程碑视觉检查使用 `@browser:browser`；在宣称任何里程碑或最终完成前使用 `@verification-before-completion`。
 
-Stop at the first safe pause point after Task 2.
+在任务 2 完成后，于第一个安全暂停点停下。
 
-At that point:
+此时应满足：
 
-- template resolution is tested;
-- catalog cards no longer use the cheap placeholder when no image exists;
-- real image priority and image error fallback are tested;
-- detail pages can still render without the new interaction layer;
-- no timer or drag behavior has been introduced yet.
+- 模板解析已有测试覆盖；
+- 目录卡片在无图片时不再使用廉价占位图；
+- 真实图片优先与图片错误回退已有测试；
+- 详情页仍可在未引入新交互层的情况下正常渲染；
+- 尚未引入定时器或拖拽行为。
 
-Before continuing past this milestone, run the listed checks, open the app in the browser, and ask the user to review screenshots or the live page.
+在继续后续任务前，运行所列检查、在浏览器中打开应用，并请用户评审截图或实机页面。
 
-Stop again after Task 4 for a second milestone check before final polish.
+在任务 4 完成后再次停下，进行第二次里程碑检查，再进行最终打磨。
 
-## Task 1: Add Blueprint Templates And Safe Resolver
+## 任务 1：添加蓝图模板与安全解析器
 
-**Files:**
-- Create: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-blueprint-templates.ts`
-- Create: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-blueprint-geometry.ts`
-- Create: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-visual-config.ts`
-- Create: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-blueprint.test.ts`
+**涉及文件：**
+- 新建：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-blueprint-templates.ts`
+- 新建：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-blueprint-geometry.ts`
+- 新建：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-visual-config.ts`
+- 新建：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/pedal-blueprint.test.ts`
 
-- [ ] **Step 1: Write failing resolver and geometry tests**
+- [ ] **步骤 1：编写会失败的解析器与几何测试**
 
-Create `pedal-blueprint.test.ts` with focused tests:
+创建 `pedal-blueprint.test.ts`，包含以下聚焦测试：
 
 ```ts
 import { describe, expect, it } from "vitest"
@@ -141,19 +143,19 @@ describe("pedal blueprint data", () => {
 })
 ```
 
-- [ ] **Step 2: Run the focused test and verify it fails**
+- [ ] **步骤 2：运行聚焦测试并确认失败**
 
-Run:
+运行：
 
 ```bash
 pnpm test src/features/pedals/pedal-blueprint.test.ts
 ```
 
-Expected: FAIL because the new modules do not exist yet.
+预期：失败，因为新模块尚不存在。
 
-- [ ] **Step 3: Implement template data**
+- [ ] **步骤 3：实现模板数据**
 
-Create `pedal-blueprint-templates.ts` with these exported types and data. Keep values normalized so SVG rendering can scale them later:
+创建 `pedal-blueprint-templates.ts`，导出以下类型与数据。数值保持归一化，以便后续 SVG 渲染可缩放：
 
 ```ts
 export type BlueprintCalloutKind = "knob" | "structure"
@@ -270,9 +272,9 @@ export const blueprintTemplates = {
 } satisfies Record<BlueprintTemplate["id"], BlueprintTemplate>
 ```
 
-- [ ] **Step 4: Implement projection helpers**
+- [ ] **步骤 4：实现投影辅助函数**
 
-Create `pedal-blueprint-geometry.ts`:
+创建 `pedal-blueprint-geometry.ts`：
 
 ```ts
 import type { BlueprintPoint3D } from "./pedal-blueprint-templates"
@@ -306,9 +308,9 @@ export function projectBlueprintPoint(point: BlueprintPoint3D, yaw: number): Blu
 }
 ```
 
-- [ ] **Step 5: Implement safe visual config resolution**
+- [ ] **步骤 5：实现安全的 visualConfig 解析**
 
-Create `pedal-visual-config.ts`:
+创建 `pedal-visual-config.ts`：
 
 ```ts
 import type { Pedal } from "./pedals.types"
@@ -344,36 +346,36 @@ export function getBlueprintTemplate(pedal: Pedal): BlueprintTemplate {
 }
 ```
 
-- [ ] **Step 6: Run focused tests and commit**
+- [ ] **步骤 6：运行聚焦测试并提交**
 
-Run:
+运行：
 
 ```bash
 pnpm test src/features/pedals/pedal-blueprint.test.ts
 ```
 
-Expected: PASS.
+预期：通过。
 
-Commit:
+提交：
 
 ```bash
 git add src/features/pedals/pedal-blueprint-templates.ts src/features/pedals/pedal-blueprint-geometry.ts src/features/pedals/pedal-visual-config.ts src/features/pedals/pedal-blueprint.test.ts
 git commit -m "feat: add pedal blueprint template data"
 ```
 
-## Task 2: Replace Placeholder With Static Blueprint Media
+## 任务 2：用静态蓝图媒体替换占位图
 
-**Files:**
-- Create: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprint.tsx`
-- Create: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalMedia.tsx`
-- Modify: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalVisual.tsx`
-- Modify: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalCard.tsx`
-- Modify: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalDetailPage.tsx`
-- Modify: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/components.test.tsx`
+**涉及文件：**
+- 新建：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprint.tsx`
+- 新建：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalMedia.tsx`
+- 修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalVisual.tsx`
+- 修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalCard.tsx`
+- 修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalDetailPage.tsx`
+- 修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/components.test.tsx`
 
-- [ ] **Step 1: Write failing media tests**
+- [ ] **步骤 1：编写会失败的媒体测试**
 
-Add a Boss RV-6 fixture to `components.test.tsx`:
+在 `components.test.tsx` 中添加 Boss RV-6 测试夹具：
 
 ```tsx
 const bossRv6: Pedal = {
@@ -391,7 +393,7 @@ const bossRv6: Pedal = {
 }
 ```
 
-Add tests:
+添加测试：
 
 ```tsx
 it("renders a Boss RV-6 blueprint thumbnail when no image exists", async () => {
@@ -436,19 +438,19 @@ it("falls back to the blueprint when the real image fails", async () => {
 })
 ```
 
-- [ ] **Step 2: Run focused tests and verify they fail**
+- [ ] **步骤 2：运行聚焦测试并确认失败**
 
-Run:
+运行：
 
 ```bash
 pnpm test src/features/pedals/components.test.tsx
 ```
 
-Expected: FAIL because `PedalMedia` and the blueprint renderer do not exist yet.
+预期：失败，因为 `PedalMedia` 与蓝图渲染器尚不存在。
 
-- [ ] **Step 3: Implement static `PedalBlueprint`**
+- [ ] **步骤 3：实现静态 `PedalBlueprint`**
 
-Create `PedalBlueprint.tsx`. First version only needs static rendering, but accept future props now:
+创建 `PedalBlueprint.tsx`。首版只需静态渲染，但可预先接受后续会用到的 props：
 
 ```tsx
 import * as React from "react"
@@ -521,11 +523,11 @@ export function PedalBlueprint({
 }
 ```
 
-Keep the old placeholder out of this component. It is acceptable for this first renderer to be visually simple; refinement comes in later tasks.
+本组件中不要保留旧占位图。首版渲染器视觉上可以较简单；精修留到后续任务。
 
-- [ ] **Step 4: Implement `PedalMedia` with image fallback**
+- [ ] **步骤 4：实现带图片回退的 `PedalMedia`**
 
-Create `PedalMedia.tsx`:
+创建 `PedalMedia.tsx`：
 
 ```tsx
 import * as React from "react"
@@ -565,9 +567,9 @@ export function PedalMedia({
 }
 ```
 
-- [ ] **Step 5: Wire media entry points**
+- [ ] **步骤 5：接入媒体入口**
 
-Replace old placeholder usage:
+替换旧占位图用法：
 
 ```tsx
 // PedalCard.tsx
@@ -583,7 +585,7 @@ import { PedalMedia } from "./PedalMedia"
 <PedalMedia pedal={pedalQuery.data} variant="detail" />
 ```
 
-Keep `PedalVisual.tsx` as a wrapper only if old imports remain during the patch:
+若补丁期间仍有旧 import，可将 `PedalVisual.tsx` 仅保留为包装层：
 
 ```tsx
 import type { Pedal } from "./pedals.types"
@@ -594,81 +596,81 @@ export function PedalVisual({ pedal }: { pedal: Pedal }) {
 }
 ```
 
-- [ ] **Step 6: Run focused tests and commit**
+- [ ] **步骤 6：运行聚焦测试并提交**
 
-Run:
+运行：
 
 ```bash
 pnpm test src/features/pedals/components.test.tsx src/features/pedals/pedal-blueprint.test.ts
 ```
 
-Expected: PASS.
+预期：通过。
 
-Commit:
+提交：
 
 ```bash
 git add src/features/pedals/PedalBlueprint.tsx src/features/pedals/PedalMedia.tsx src/features/pedals/PedalVisual.tsx src/features/pedals/PedalCard.tsx src/features/pedals/PedalDetailPage.tsx src/features/pedals/components.test.tsx
 git commit -m "feat: add pedal blueprint media fallback"
 ```
 
-## Milestone 1: Safe Pause Check After Static Media
+## 里程碑 1：静态媒体完成后的安全暂停检查
 
-**Files:**
-- No code changes expected.
+**涉及文件：**
+- 预期无需改代码。
 
-- [ ] **Step 1: Run focused checks**
+- [ ] **步骤 1：运行聚焦检查**
 
-Run:
+运行：
 
 ```bash
 pnpm test src/features/pedals/pedal-blueprint.test.ts src/features/pedals/components.test.tsx src/App.test.tsx
 pnpm build
 ```
 
-Expected: all pass.
+预期：全部通过。
 
-- [ ] **Step 2: Start or reuse the local dev server**
+- [ ] **步骤 2：启动或复用本地开发服务器**
 
-Run:
+运行：
 
 ```bash
 pnpm dev -- --host 127.0.0.1
 ```
 
-Expected: Vite serves the app, usually at `http://127.0.0.1:5173/`.
+预期：Vite 启动应用，通常在 `http://127.0.0.1:5173/`。
 
-- [ ] **Step 3: Browser milestone review**
+- [ ] **步骤 3：浏览器里程碑评审**
 
-Open the app in the in-app browser and inspect:
+在应用内浏览器中打开并检查：
 
-- catalog card for a no-image pedal shows a blueprint, not the old placeholder;
-- a pedal with `imageUrl` still shows the real image;
-- image error fallback can be manually simulated from tests;
-- no text overlaps in the card thumbnail;
-- detail page still loads and shows the static detail blueprint without interaction.
+- 无图片踏板的目录卡片显示蓝图，而非旧占位图；
+- 有 `imageUrl` 的踏板仍显示真实图片；
+- 可在测试中手动模拟图片错误回退；
+- 卡片缩略图无文字重叠；
+- 详情页仍可加载，并显示静态详情蓝图（无交互）。
 
-- [ ] **Step 4: Pause for user review**
+- [ ] **步骤 4：暂停等待用户评审**
 
-Stop coding and report:
+停止编码并汇报：
 
-- changed files and commits so far;
-- test/build output;
-- browser URL;
-- screenshot observations;
-- remaining tasks.
+- 迄今变更的文件与提交；
+- 测试/构建输出；
+- 浏览器 URL；
+- 截图观察结论；
+- 剩余任务。
 
-Do not proceed to Task 3 until the user confirms the static media milestone.
+在用户确认静态媒体里程碑前，不要继续任务 3。
 
-## Task 3: Add Detail Callout Rotation And Hover Targets
+## 任务 3：添加详情标注轮播与悬停目标
 
-**Files:**
-- Create: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprintCallouts.tsx`
-- Modify: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprint.tsx`
-- Modify: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/components.test.tsx`
+**涉及文件：**
+- 新建：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprintCallouts.tsx`
+- 修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprint.tsx`
+- 修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/components.test.tsx`
 
-- [ ] **Step 1: Write failing callout interaction tests**
+- [ ] **步骤 1：编写会失败的标注交互测试**
 
-Add tests to `components.test.tsx`:
+在 `components.test.tsx` 中添加测试：
 
 ```tsx
 it("renders detail blueprint callouts with hoverable anchor circles", async () => {
@@ -716,25 +718,25 @@ it("pauses rotation and switches callouts on hover", async () => {
 })
 ```
 
-Ensure cleanup restores fake timers in `afterEach` if needed:
+如有需要，在 `afterEach` 中确保恢复真实定时器：
 
 ```tsx
 vi.useRealTimers()
 ```
 
-- [ ] **Step 2: Run focused tests and verify they fail**
+- [ ] **步骤 2：运行聚焦测试并确认失败**
 
-Run:
+运行：
 
 ```bash
 pnpm test src/features/pedals/components.test.tsx
 ```
 
-Expected: FAIL because callout buttons and anchor circles are not rendered yet.
+预期：失败，因为尚未渲染标注按钮与锚点圆。
 
-- [ ] **Step 3: Implement reduced-motion helper inside callout component**
+- [ ] **步骤 3：在标注组件内实现 reduced-motion 辅助 hook**
 
-In `PedalBlueprintCallouts.tsx`, create a small hook:
+在 `PedalBlueprintCallouts.tsx` 中创建小型 hook：
 
 ```tsx
 function usePrefersReducedMotion() {
@@ -758,9 +760,9 @@ function usePrefersReducedMotion() {
 }
 ```
 
-- [ ] **Step 4: Implement callout state and event behavior**
+- [ ] **步骤 4：实现标注状态与事件行为**
 
-Create `PedalBlueprintCallouts.tsx` with props:
+创建 `PedalBlueprintCallouts.tsx`，包含以下 props：
 
 ```tsx
 import * as React from "react"
@@ -873,11 +875,11 @@ export function PedalBlueprintCallouts({
 }
 ```
 
-If jsdom has trouble querying SVG `circle role="button"`, keep the `aria-label` and use `getByLabelText` in tests.
+若 jsdom 难以查询 SVG 的 `circle role="button"`，保留 `aria-label`，并在测试中使用 `getByLabelText`。
 
-- [ ] **Step 5: Render projected detail callouts from `PedalBlueprint`**
+- [ ] **步骤 5：在 `PedalBlueprint` 中渲染投影后的详情标注**
 
-In `PedalBlueprint.tsx`, derive projected controls:
+在 `PedalBlueprint.tsx` 中推导投影控件：
 
 ```tsx
 const projectedControls = template.controls.map((control) => ({
@@ -890,7 +892,7 @@ const projectedStableCallouts = template.stableCallouts.map((callout) => ({
 }))
 ```
 
-Render callouts only in detail variant:
+仅在 detail 变体中渲染标注：
 
 ```tsx
 {variant === "detail" ? (
@@ -902,33 +904,33 @@ Render callouts only in detail variant:
 ) : null}
 ```
 
-- [ ] **Step 6: Run focused tests and commit**
+- [ ] **步骤 6：运行聚焦测试并提交**
 
-Run:
+运行：
 
 ```bash
 pnpm test src/features/pedals/components.test.tsx
 ```
 
-Expected: PASS.
+预期：通过。
 
-Commit:
+提交：
 
 ```bash
 git add src/features/pedals/PedalBlueprintCallouts.tsx src/features/pedals/PedalBlueprint.tsx src/features/pedals/components.test.tsx
 git commit -m "feat: add pedal blueprint callouts"
 ```
 
-## Task 4: Add Detail Yaw Drag And Projection-Following Callouts
+## 任务 4：添加详情偏航拖拽与跟随投影的标注
 
-**Files:**
-- Modify: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprint.tsx`
-- Modify: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalMedia.tsx`
-- Modify: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/components.test.tsx`
+**涉及文件：**
+- 修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprint.tsx`
+- 修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalMedia.tsx`
+- 修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/components.test.tsx`
 
-- [ ] **Step 1: Write failing drag test**
+- [ ] **步骤 1：编写会失败的拖拽测试**
 
-Add a test:
+添加测试：
 
 ```tsx
 it("updates the detail blueprint yaw with bounded horizontal drag", async () => {
@@ -947,19 +949,19 @@ it("updates the detail blueprint yaw with bounded horizontal drag", async () => 
 })
 ```
 
-- [ ] **Step 2: Run focused test and verify it fails**
+- [ ] **步骤 2：运行聚焦测试并确认失败**
 
-Run:
+运行：
 
 ```bash
 pnpm test src/features/pedals/components.test.tsx
 ```
 
-Expected: FAIL because the detail blueprint does not handle pointer drag yet.
+预期：失败，因为详情蓝图尚未处理指针拖拽。
 
-- [ ] **Step 3: Add yaw state only for detail variant**
+- [ ] **步骤 3：仅为 detail 变体添加偏航状态**
 
-In `PedalBlueprint.tsx`, add local pointer state:
+在 `PedalBlueprint.tsx` 中添加本地指针状态：
 
 ```tsx
 const [yawValue, setYawValue] = React.useState(yaw)
@@ -967,11 +969,11 @@ const dragStart = React.useRef<{ x: number; yaw: number } | null>(null)
 const currentYaw = variant === "detail" ? yawValue : yaw
 ```
 
-Use `currentYaw` for all projected points.
+所有投影点位均使用 `currentYaw`。
 
-- [ ] **Step 4: Add bounded pointer handlers to the outer blueprint region**
+- [ ] **步骤 4：在外层蓝图区域添加有界的指针处理器**
 
-Attach handlers to the root `div` only for detail mode:
+仅在 detail 模式下，将处理器挂到根 `div`：
 
 ```tsx
 onPointerDown={(event) => {
@@ -989,82 +991,82 @@ onPointerUp={() => {
 }}
 ```
 
-Add a detail-only cursor class such as `cursor-grab active:cursor-grabbing`.
+为 detail 模式添加光标类，例如 `cursor-grab active:cursor-grabbing`。
 
-- [ ] **Step 5: Run tests and commit**
+- [ ] **步骤 5：运行测试并提交**
 
-Run:
+运行：
 
 ```bash
 pnpm test src/features/pedals/components.test.tsx src/features/pedals/pedal-blueprint.test.ts
 ```
 
-Expected: PASS.
+预期：通过。
 
-Commit:
+提交：
 
 ```bash
 git add src/features/pedals/PedalBlueprint.tsx src/features/pedals/PedalMedia.tsx src/features/pedals/components.test.tsx
 git commit -m "feat: add draggable pedal blueprint detail"
 ```
 
-## Milestone 2: Interactive Detail Check
+## 里程碑 2：交互式详情检查
 
-**Files:**
-- No code changes expected.
+**涉及文件：**
+- 预期无需改代码。
 
-- [ ] **Step 1: Run focused verification**
+- [ ] **步骤 1：运行聚焦验证**
 
-Run:
+运行：
 
 ```bash
 pnpm test src/features/pedals/pedal-blueprint.test.ts src/features/pedals/components.test.tsx src/App.test.tsx
 pnpm build
 ```
 
-Expected: all pass.
+预期：全部通过。
 
-- [ ] **Step 2: Browser milestone review**
+- [ ] **步骤 2：浏览器里程碑评审**
 
-Open the app in the in-app browser and verify:
+在应用内浏览器中验证：
 
-- detail page default view is readable at a 45-degree top-down angle;
-- knob callout active state rotates every 3 seconds;
-- hover on the highlighted anchor circle switches and pauses the explanation;
-- stable structure callouts remain visible but do not participate in the knob rotation;
-- dragging left/right changes the pedal projection and callouts follow the anchors;
-- mobile width does not overlap labels with the pedal body.
+- 详情页默认视角在 45 度俯视角度下可读；
+- 旋钮标注的激活状态每 3 秒轮播一次；
+- 悬停高亮锚点圆会切换说明并暂停轮播；
+- 稳定的结构标注始终可见，但不参与旋钮轮播；
+- 左右拖拽会改变踏板投影，标注跟随锚点移动；
+- 移动端宽度下标签不与踏板机身重叠。
 
-- [ ] **Step 3: Pause for user review**
+- [ ] **步骤 3：暂停等待用户评审**
 
-Stop coding and report the test/build output, interaction observations, and any visual compromises before final polish.
+停止编码，汇报测试/构建输出、交互观察结论，以及最终打磨前需接受的视觉折中。
 
-## Task 5: Final Polish, Accessibility, And Full Verification
+## 任务 5：最终打磨、无障碍与完整验证
 
-**Files:**
-- Modify as needed: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprint.tsx`
-- Modify as needed: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprintCallouts.tsx`
-- Modify as needed: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalMedia.tsx`
-- Modify as needed: `/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/components.test.tsx`
+**涉及文件：**
+- 按需修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprint.tsx`
+- 按需修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalBlueprintCallouts.tsx`
+- 按需修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/PedalMedia.tsx`
+- 按需修改：`/Users/yangdanping/Desktop/personal_project/tonebox/src/features/pedals/components.test.tsx`
 
-- [ ] **Step 1: Add reduced-motion test if not already covered**
+- [ ] **步骤 1：若尚未覆盖，添加 reduced-motion 测试**
 
-If Task 3 did not add it, add a test that stubs `window.matchMedia` to return `matches: true`, advances fake timers, and verifies the active knob does not rotate.
+若任务 3 未添加，则编写测试：stub `window.matchMedia` 返回 `matches: true`，推进假定时器，并验证激活旋钮不会轮播。
 
-- [ ] **Step 2: Tighten accessibility and responsive styling**
+- [ ] **步骤 2：收紧无障碍与响应式样式**
 
-Check:
+检查：
 
-- the generated blueprint has one clear accessible label;
-- callout buttons have visible focus states;
-- anchor circles have large enough hit areas;
-- `aria-pressed` is present on explanation buttons;
-- text does not overflow in card thumbnails or detail callouts;
-- dark mode colors remain legible without turning into a neon-heavy palette.
+- 生成的蓝图有清晰的无障碍标签；
+- 标注按钮有可见的焦点状态；
+- 锚点圆有足够的点击/触摸区域；
+- 说明按钮带有 `aria-pressed`；
+- 卡片缩略图与详情标注无文字溢出；
+- 深色模式下颜色仍清晰可读，且不会变成过于霓虹的配色。
 
-- [ ] **Step 3: Run full frontend verification**
+- [ ] **步骤 3：运行完整前端验证**
 
-Run:
+运行：
 
 ```bash
 pnpm test
@@ -1072,40 +1074,40 @@ pnpm lint
 pnpm build
 ```
 
-Expected: all pass.
+预期：全部通过。
 
-- [ ] **Step 4: Browser verification**
+- [ ] **步骤 4：浏览器验证**
 
-Use the in-app browser to verify:
+使用应用内浏览器验证：
 
-- desktop catalog at `http://127.0.0.1:5173/`;
-- desktop detail route for an RV-6 pedal;
-- mobile viewport around 390 px wide;
-- no blank SVG, broken image, text overlap, or runaway callout positions;
-- yaw drag and hover/tap interactions work after a fresh reload.
+- 桌面端目录页 `http://127.0.0.1:5173/`；
+- 桌面端 RV-6 踏板详情路由；
+- 约 390 px 宽的移动视口；
+- 无空白 SVG、损坏图片、文字重叠或标注位置失控；
+- 刷新后偏航拖拽与悬停/点击交互仍正常。
 
-- [ ] **Step 5: Commit final polish**
+- [ ] **步骤 5：提交最终打磨**
 
-Commit only files changed in this final task:
+仅提交本任务中变更的文件：
 
 ```bash
 git add src/features/pedals/PedalBlueprint.tsx src/features/pedals/PedalBlueprintCallouts.tsx src/features/pedals/PedalMedia.tsx src/features/pedals/components.test.tsx
 git commit -m "chore: polish pedal blueprint media"
 ```
 
-Skip this commit if Task 5 only ran verification and made no file changes.
+若任务 5 仅运行验证且未改文件，可跳过此提交。
 
-## Final Completion Criteria
+## 最终完成标准
 
-- All tests in `pnpm test` pass.
-- `pnpm lint` passes.
-- `pnpm build` passes.
-- Catalog cards use real images first and blueprint fallback second.
-- Image error fallback visibly swaps to blueprint.
-- Boss RV-6 maps to the RV-6 template.
-- Unknown pedals map to generic compact.
-- Detail page shows rotating knob callouts and stable structure callouts.
-- Anchor circles are visible and easy to hover/tap.
-- Dragging changes yaw while callouts follow projected anchors.
-- Reduced-motion users do not get automatic callout rotation.
-- Browser checks pass on desktop and mobile.
+- `pnpm test` 中所有测试通过。
+- `pnpm lint` 通过。
+- `pnpm build` 通过。
+- 目录卡片优先使用真实图片，其次为蓝图回退。
+- 图片加载错误时 visibly 切换为蓝图。
+- Boss RV-6 映射到 RV-6 模板。
+- 未知踏板映射到 generic compact 模板。
+- 详情页显示轮播的旋钮标注与稳定的结构标注。
+- 锚点圆可见且易于悬停/点击。
+- 拖拽改变偏航时，标注跟随投影锚点移动。
+- 启用 reduced-motion 的用户不会获得自动标注轮播。
+- 桌面与移动端的浏览器检查均通过。

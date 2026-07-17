@@ -18,6 +18,10 @@ type ThemeProviderState = {
 
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
 const THEME_VALUES: Theme[] = ["dark", "light", "system"]
+const THEME_COLORS: Record<ResolvedTheme, string> = {
+  dark: "#121212",
+  light: "#f8f6f1",
+}
 
 const ThemeProviderContext = React.createContext<
   ThemeProviderState | undefined
@@ -112,6 +116,10 @@ export function ThemeProvider({
 
       root.classList.remove("light", "dark")
       root.classList.add(resolvedTheme)
+      root.style.colorScheme = resolvedTheme
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", THEME_COLORS[resolvedTheme])
 
       if (restoreTransitions) {
         restoreTransitions()

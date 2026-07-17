@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { App } from "./App"
+import { getCatalogFilters, getPedal, listPedals } from "./features/pedals/api"
+import type { Pedal } from "./features/pedals/pedals.types"
+
+vi.mock("./features/pedals/api", () => ({
+  getCatalogFilters: vi.fn(),
+  getPedal: vi.fn(),
+  listPedals: vi.fn(),
+}))
+
+const dispatchMaster: Pedal = {
+  id: "1",
+  slug: "earthquaker-dispatch-master",
+  brand: "EarthQuaker Devices",
+  model: "Dispatch Master",
+  description: "A compact delay and reverb voice for ambient trails.",
+  dailyRate: "45.00",
+  depositAmount: "600.00",
+  stockCount: 2,
+  imageUrl: null,
+  imageAlt: "EarthQuaker Devices Dispatch Master pedal",
+  assetSource: "generated",
+  audioPreset: { family: "delay" },
+  visualConfig: { baseColor: "#7187ff", knobCount: 4 },
+  isActive: true,
+  type: { id: "2", slug: "delay", name: "Delay" },
+  toneTags: [{ id: "7", slug: "wash", name: "Wash", color: "#818cf8" }],
+}
+
+const bossRv6: Pedal = {
+  ...dispatchMaster,
+  id: "6",
+  slug: "boss-rv-6",
+  brand: "Boss",
+  model: "RV-6",
+  description: "Compact reverb pedal.",
+  imageUrl: null,
+  imageAlt: "Boss RV-6 pedal",
+  visualConfig: {},
+  type: { id: "3", slug: "reverb", name: "Reverb" },
+  toneTags: [{ id: "8", slug: "ambient", name: "Ambient", color: "#0f766e" }],
+}
+
+function renderWithQueryClient(ui: React.ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  })
+
+  return render(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+  )
+}
+
+describe("App catalog", () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(getCatalogFilters).mockResolvedValue({
+      toneTags: dispatchMaster.toneTags,
+      pedalTypes: [dispatchMaster.type],
+    })
+    vi.mocked(getPedal).mockResolvedValue(dispatchMaster)
+    vi.mocked(listPedals).mockResolvedValue([dispatchMaster])
+    window.history.replaceState(null, "", "/")
+  })
+
+  it("loads and renders the catalog", async () => {
+    renderWithQueryClient(<App />)
+
+    expect(screen.getByRole("link", { name: "跳到主要内容" })).toHaveAttribute(
+      "href",
+      "#main-content"
+    )
+    expect(document.querySelector("main")).toHaveAttribute("id", "main-content")
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ToneBox" })
+    ).toBeInTheDocument()
+    expect(screen.queryByText("器材库")).not.toBeInTheDocument()
+    expect(
+      screen.queryByText("找到更接近你声音的效果器。")
+    ).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole("link", { name: "Dispatch Master" })
+    ).toBeInTheDocument()
+    expect(screen.getByText("EarthQuaker Devices")).toBeInTheDocument()
+    expect(screen.getByText("¥45.00")).toBeInTheDocument()
+    expect(screen.getByText("日租")).toBeInTheDocument()
+    expect(screen.getByText("2 件可租")).toBeInTheDocument()
+  })
+
+  it("uses the URL locale for English without a visible switcher", async () => {
+    window.history.replaceState(null, "", "/?lang=en-US")
+
+    renderWithQueryClient(<App />)
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "ToneBox" })
+    ).toBeInTheDocument()
+    expect(screen.queryByText("Catalog")).not.toBeInTheDocument()
+    expect(
+      screen.queryByText("Find the pedal that gets you closer.")
+    ).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole("link", { name: "Dispatch Master" })
+    ).toBeInTheDocument()
+    expect(screen.getByText("daily")).toBeInTheDocument()
+    expect(screen.getByText("2 available")).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "English" })
+    ).not.toBeInTheDocument()
+  })
+
+  it("reloads pedals when a type filter is selected", async () => {
+    renderWithQueryClient(<App />)
+
+    await screen.findByRole("link", { name: "Dispatch Master" })
+    fireEvent.click(screen.getByRole("button", { name: "延迟" }))
+
+    await waitFor(() => {
+      expect(listPedals).toHaveBeenLastCalledWith(
+        {
+          type: "delay",
+          toneTag: undefined,
+          q: "",
+          availableOnly: true,
+        },
+        expect.objectContaining({ signal: expect.any(Object) })
+      )
+    })
+  })
+
+  it("opens a pedal detail route without simulated listening controls", async () => {
+    renderWithQueryClient(<App />)
+
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Dispatch Master" })
+    )
+
+    expect(
+      await screen.findByRole("heading", { name: "Dispatch Master" })
+    ).toBeInTheDocument()
+    expect(getPedal).toHaveBeenCalledWith(
+      "1",
+      expect.objectContaining({ signal: expect.any(Object) })
+    )
+    expect(screen.queryByText("音色实验室")).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "播放音色预览" })
+    ).not.toBeInTheDocument()
+  })
+
+  it("opens the Boss RV-6 detail route from the catalog", async () => {
+    vi.mocked(listPedals).mockResolvedValue([bossRv6])
+    vi.mocked(getPedal).mockResolvedValue(bossRv6)
+
+    renderWithQueryClient(<App />)
+
+    fireEvent.click(await screen.findByRole("link", { name: "RV-6" }))
+
+    expect(
+      await screen.findByRole("heading", { name: "RV-6" })
+    ).toBeInTheDocument()
+    expect(getPedal).toHaveBeenCalledWith(
+      "6",
+      expect.objectContaining({ signal: expect.any(Object) })
+    )
+    expect(
+      screen.getByRole("group", { name: "Boss RV-6 blueprint" })
+    ).toBeInTheDocument()
+  })
+
+  it("preserves a 64-bit pedal id from the detail URL", async () => {
+    window.history.replaceState(null, "", "/pedals/9223372036854775807")
+
+    renderWithQueryClient(<App />)
+
+    expect(
+      await screen.findByRole("heading", { name: "Dispatch Master" })
+    ).toBeInTheDocument()
+    expect(getPedal).toHaveBeenCalledWith(
+      "9223372036854775807",
+      expect.objectContaining({ signal: expect.any(Object) })
+    )
+  })
+})
