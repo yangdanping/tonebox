@@ -1,8 +1,11 @@
 import * as React from "react"
 
-import { PedalBlueprint } from "./PedalBlueprint"
-import { getBlueprintTemplate } from "./pedal-visual-config"
+import { useI18n } from "@/i18n/useI18n"
+import { cn } from "@/lib/utils"
+
+import { getPedalMediaPresentation } from "./pedal-media"
 import type { Pedal } from "./pedals.types"
+import { PedalMediaPlaceholder } from "./PedalMediaPlaceholder"
 
 export function PedalMedia({
   pedal,
@@ -11,29 +14,67 @@ export function PedalMedia({
   pedal: Pedal
   variant: "thumbnail" | "detail"
 }) {
+  const { t } = useI18n()
   const [failedImageUrl, setFailedImageUrl] = React.useState<string | null>(
     null
   )
-  const template = getBlueprintTemplate(pedal)
+  const presentation = getPedalMediaPresentation({
+    typeSlug: pedal.type.slug,
+    visualConfig: pedal.visualConfig,
+  })
+  const imageUrl =
+    pedal.assetSource !== "pending" &&
+    pedal.imageUrl &&
+    failedImageUrl !== pedal.imageUrl
+      ? pedal.imageUrl
+      : null
 
-  if (pedal.imageUrl && failedImageUrl !== pedal.imageUrl) {
-    const imageUrl = pedal.imageUrl
+  if (imageUrl) {
+    const labelKey =
+      pedal.assetSource === "inventory_photo"
+        ? "media.inventoryPhoto"
+        : "media.referencePhoto"
 
     return (
-      <div className="relative aspect-[4/3] min-h-36 overflow-hidden border border-foreground/10 bg-muted">
+      <figure
+        className={cn(
+          "relative aspect-[4/3] w-full overflow-hidden border border-border bg-muted/35",
+          variant === "detail" ? "min-h-72 sm:min-h-96" : "min-h-36"
+        )}
+        data-media-state={pedal.assetSource}
+      >
         <img
           alt={pedal.imageAlt ?? `${pedal.brand} ${pedal.model} pedal`}
-          className="h-full w-full object-cover"
+          className={cn(
+            "h-full w-full",
+            presentation.fit === "contain"
+              ? "object-contain p-5 sm:p-7"
+              : "object-cover"
+          )}
           fetchPriority={variant === "detail" ? "high" : "auto"}
           height={600}
           loading={variant === "detail" ? "eager" : "lazy"}
           onError={() => setFailedImageUrl(imageUrl)}
           src={imageUrl}
+          style={{ objectPosition: presentation.position }}
           width={800}
         />
-      </div>
+        <figcaption className="absolute top-3 left-3 border border-black/10 bg-white/92 px-2 py-1 text-xs font-semibold tracking-[0.08em] text-neutral-900 uppercase shadow-sm">
+          {t(labelKey)}
+        </figcaption>
+      </figure>
     )
   }
 
-  return <PedalBlueprint pedal={pedal} template={template} variant={variant} />
+  return (
+    <PedalMediaPlaceholder
+      pedal={pedal}
+      reason={
+        pedal.imageUrl && failedImageUrl === pedal.imageUrl
+          ? "unavailable"
+          : "pending"
+      }
+      variant={variant}
+    />
+  )
 }

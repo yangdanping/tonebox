@@ -14,7 +14,7 @@ describe("ThemeProvider", () => {
     })
     document.documentElement.className = ""
     document.documentElement.style.colorScheme = ""
-    document.head.innerHTML = '<meta name="theme-color" content="#f8f6f1">'
+    document.head.innerHTML = '<meta name="theme-color" content="#fafafa">'
     vi.stubGlobal(
       "matchMedia",
       vi.fn().mockReturnValue({

@@ -33,10 +33,10 @@ describe("pedal type colors", () => {
     expect(getPedalTypeDisplayColor("reverb")).toBe("#766d7d")
   })
 
-  it("keeps the darker reverb color readable in both states", () => {
-    expect(getPedalTypeColorStyle("reverb").color).toBe(
-      "color-mix(in srgb, #766d7d 80%, white)"
-    )
+  it("keeps inactive colors readable while preserving selected-state contrast", () => {
+    expect(getPedalTypeColorStyle("delay").color).toBe("var(--foreground)")
+    expect(getPedalTypeColorStyle("reverb").color).toBe("var(--foreground)")
     expect(getPedalTypeColorStyle("reverb", true).color).toBe("#f8fafc")
+    expect(getPedalTypeColorStyle("drive", true).color).toBe("#171717")
   })
 })

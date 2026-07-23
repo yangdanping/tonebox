@@ -28,7 +28,6 @@ export type PedalTypeColorStyle = CSSProperties & {
 }
 
 export type PedalTypeThemeStyle = PedalTypeColorStyle & {
-  backgroundImage: string
   borderColor: string
 }
 
@@ -81,9 +80,7 @@ export function getPedalTypeColorStyle(
       ? isReverb
         ? "#f8fafc"
         : "#171717"
-      : isReverb
-        ? `color-mix(in srgb, ${color} 80%, white)`
-        : color,
+      : "var(--foreground)",
   }
 }
 
@@ -92,7 +89,6 @@ export function getPedalTypeThemeStyle(slug: string): PedalTypeThemeStyle {
 
   return {
     "--pedal-type-color": color,
-    backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${color} 10%, var(--card)) 0%, var(--card) 46%)`,
-    borderColor: `color-mix(in srgb, ${color} 42%, var(--border))`,
+    borderColor: `color-mix(in srgb, ${color} 32%, var(--border))`,
   }
 }

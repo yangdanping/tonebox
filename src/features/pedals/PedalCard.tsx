@@ -48,7 +48,7 @@ export function PedalCard({
 
   return (
     <article
-      className="group/card relative grid min-h-full overflow-hidden border bg-card text-card-foreground shadow-[0_12px_32px_-28px_color-mix(in_srgb,var(--pedal-type-color)_62%,transparent)] transition-[transform,box-shadow,border-color] duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] focus-within:-translate-y-1 focus-within:shadow-[0_24px_48px_-30px_color-mix(in_srgb,var(--pedal-type-color)_80%,transparent)] hover:-translate-y-1 hover:shadow-[0_24px_48px_-30px_color-mix(in_srgb,var(--pedal-type-color)_80%,transparent)] motion-reduce:transform-none motion-reduce:transition-none"
+      className="group/card relative grid min-h-full overflow-hidden border bg-card text-card-foreground transition-[border-color] duration-150 focus-within:border-[var(--pedal-type-color)] hover:border-[var(--pedal-type-color)] motion-reduce:transition-none"
       data-pedal-type={pedal.type.slug}
       style={getPedalTypeThemeStyle(pedal.type.slug)}
     >
@@ -62,7 +62,7 @@ export function PedalCard({
       >
         <PedalMedia pedal={pedal} variant="thumbnail" />
       </a>
-      <div className="flex min-w-0 flex-col gap-5 p-5">
+      <div className="flex min-w-0 flex-col gap-4 p-5">
         <div className="min-w-0">
           <div className="flex items-center justify-between gap-3">
             <p className="min-w-0 truncate text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">

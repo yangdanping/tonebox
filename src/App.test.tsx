@@ -31,9 +31,13 @@ const dispatchMaster: Pedal = {
   stockCount: 2,
   imageUrl: null,
   imageAlt: "EarthQuaker Devices Dispatch Master pedal",
-  assetSource: "generated",
+  assetSource: "pending",
+  imageCredit: null,
+  imageLicense: null,
+  imageLicenseUrl: null,
+  imageSourceUrl: null,
   audioPreset: { family: "delay" },
-  visualConfig: { baseColor: "#7187ff", knobCount: 4 },
+  visualConfig: { accentColor: "#7187ff" },
   isActive: true,
   type: { id: "2", slug: "delay", name: "Delay" },
   toneTags: [{ id: "7", slug: "wash", name: "Wash", color: "#818cf8" }],
@@ -183,9 +187,8 @@ describe("App catalog", () => {
       "6",
       expect.objectContaining({ signal: expect.any(Object) })
     )
-    expect(
-      screen.getByRole("group", { name: "Boss RV-6 blueprint" })
-    ).toBeInTheDocument()
+    expect(screen.getByText("照片待补")).toBeInTheDocument()
+    expect(document.querySelector("svg[data-blueprint]")).not.toBeInTheDocument()
   })
 
   it("preserves a 64-bit pedal id from the detail URL", async () => {

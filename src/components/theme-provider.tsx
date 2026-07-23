@@ -20,7 +20,7 @@ const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
 const THEME_VALUES: Theme[] = ["dark", "light", "system"]
 const THEME_COLORS: Record<ResolvedTheme, string> = {
   dark: "#121212",
-  light: "#f8f6f1",
+  light: "#fafafa",
 }
 
 const ThemeProviderContext = React.createContext<

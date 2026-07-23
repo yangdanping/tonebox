@@ -33,9 +33,13 @@ const dispatchMaster: Pedal = {
   stockCount: 2,
   imageUrl: null,
   imageAlt: "EarthQuaker Devices Dispatch Master pedal",
-  assetSource: "generated",
+  assetSource: "pending",
+  imageCredit: null,
+  imageLicense: null,
+  imageLicenseUrl: null,
+  imageSourceUrl: null,
   audioPreset: { family: "delay" },
-  visualConfig: { baseColor: "#7187ff", knobCount: 4 },
+  visualConfig: { accentColor: "#7187ff" },
   isActive: true,
   type: { id: "2", slug: "delay", name: "Delay" },
   toneTags: [{ id: "7", slug: "wash", name: "Wash", color: "#818cf8" }],
@@ -58,6 +62,28 @@ const bossRv6: Pedal = {
   visualConfig: {},
   type: { id: "3", slug: "reverb", name: "Reverb" },
   toneTags: [{ id: "8", slug: "ambient", name: "Ambient", color: "#0f766e" }],
+}
+
+const bossBd2: Pedal = {
+  ...dispatchMaster,
+  id: "2",
+  slug: "boss-bd-2-blues-driver",
+  brand: "Boss",
+  model: "BD-2 Blues Driver",
+  imageUrl: "/images/pedals/boss-bd-2-blues-driver.jpg",
+  imageAlt: "Boss BD-2 Blues Driver pedal",
+  assetSource: "reference_photo",
+  imageCredit: "El Grafo",
+  imageLicense: "CC BY-SA 4.0",
+  imageLicenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+  imageSourceUrl:
+    "https://commons.wikimedia.org/wiki/File:BOSS_Blues_Driver_BD-2.jpg",
+  visualConfig: {
+    accentColor: "#2563eb",
+    mediaFit: "contain",
+    mediaPosition: "center",
+  },
+  type: { id: "1", slug: "drive", name: "Drive" },
 }
 
 function renderWithQueryClient(ui: React.ReactElement) {
@@ -164,10 +190,10 @@ describe("pedal feature components", () => {
     expect(card).toHaveAttribute("data-pedal-type", "delay")
     expect(card).toHaveStyle({ "--pedal-type-color": "#d8c7ad" })
     expect(
-      within(card as HTMLElement).getByRole("group", {
-        name: "EarthQuaker Devices Dispatch Master blueprint",
-      })
-    ).toHaveStyle({ "--pedal-type-color": "#d8c7ad" })
+      within(card as HTMLElement)
+        .getByText("照片待补")
+        .closest("[data-media-state='pending']")
+    ).toHaveStyle({ "--pedal-accent-color": "#7187ff" })
   })
 
   it("uses an honest detail link without promising listening", async () => {
@@ -228,78 +254,72 @@ describe("pedal feature components", () => {
     )
   })
 
-  it("renders a Boss RV-6 blueprint thumbnail when no image exists", async () => {
+  it("renders an honest photo-pending state without inventing product geometry", async () => {
     vi.mocked(listPedals).mockResolvedValue([bossRv6])
 
     renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
 
-    const blueprint = await screen.findByRole("group", {
-      name: "Boss RV-6 blueprint",
-    })
-    expect(blueprint).toBeInTheDocument()
-    expect(within(blueprint).getByText("Reverb")).toHaveAttribute(
-      "data-blueprint-effect-label",
-      "true"
-    )
-    expect(within(blueprint).getByText("Reverb")).toHaveAttribute(
-      "font-size",
-      String(14.5 / 1.7)
-    )
-    expect(within(blueprint).getByText("RV-6")).toHaveAttribute(
-      "data-blueprint-model-label",
-      "true"
-    )
-    expect(within(blueprint).getByText("RV-6")).toHaveAttribute(
-      "font-size",
-      String(6 / 1.7)
-    )
+    expect(await screen.findByText("照片待补")).toBeInTheDocument()
+    expect(screen.getByText("Boss")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "RV-6" })).toBeInTheDocument()
+    expect(document.querySelector("svg[data-blueprint]")).not.toBeInTheDocument()
     expect(screen.queryByText("E.LEVEL")).not.toBeInTheDocument()
-    expect(
-      document.querySelector("[data-blueprint-layer='detail-engineering']")
-    ).not.toBeInTheDocument()
-    expect(
-      document.querySelector("[data-blueprint-layer='detail-callouts']")
-    ).not.toBeInTheDocument()
   })
 
-  it("renders a real image before blueprint fallback", async () => {
-    vi.mocked(listPedals).mockResolvedValue([
-      {
-        ...bossRv6,
-        imageUrl: "https://assets.example/rv-6.jpg",
-        imageAlt: "Actual Boss RV-6 rental unit",
-      },
-    ])
+  it("renders a licensed reference image with an explicit label", async () => {
+    vi.mocked(listPedals).mockResolvedValue([bossBd2])
 
     renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
 
     const image = await screen.findByRole("img", {
-      name: "Actual Boss RV-6 rental unit",
+      name: "Boss BD-2 Blues Driver pedal",
     })
-    expect(image).toHaveAttribute("src", "https://assets.example/rv-6.jpg")
-    expect(
-      screen.queryByRole("group", { name: "Boss RV-6 blueprint" })
-    ).not.toBeInTheDocument()
+    expect(image).toHaveAttribute(
+      "src",
+      "/images/pedals/boss-bd-2-blues-driver.jpg"
+    )
+    expect(image).toHaveClass("object-contain")
+    expect(screen.getByText("型号参考图")).toBeInTheDocument()
   })
 
-  it("falls back to the blueprint when the real image fails", async () => {
+  it("falls back to an unavailable-photo state when an image fails", async () => {
     vi.mocked(listPedals).mockResolvedValue([
       {
-        ...bossRv6,
+        ...bossBd2,
         imageUrl: "https://assets.example/missing.jpg",
-        imageAlt: "Broken Boss RV-6 rental unit",
+        imageAlt: "Broken Boss BD-2 reference image",
       },
     ])
 
     renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
 
     fireEvent.error(
-      await screen.findByRole("img", { name: "Broken Boss RV-6 rental unit" })
+      await screen.findByRole("img", {
+        name: "Broken Boss BD-2 reference image",
+      })
     )
 
-    expect(
-      screen.getByRole("group", { name: "Boss RV-6 blueprint" })
-    ).toBeInTheDocument()
+    expect(screen.getByText("照片暂不可用")).toBeInTheDocument()
+    expect(screen.queryByText("型号参考图")).not.toBeInTheDocument()
+    expect(document.querySelector("svg[data-blueprint]")).not.toBeInTheDocument()
+  })
+
+  it("labels ToneBox inventory photography as the actual rental unit", async () => {
+    vi.mocked(listPedals).mockResolvedValue([
+      {
+        ...bossBd2,
+        assetSource: "inventory_photo",
+        imageCredit: null,
+        imageLicense: null,
+        imageLicenseUrl: null,
+        imageSourceUrl: null,
+      },
+    ])
+
+    renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
+
+    await screen.findByRole("img", { name: "Boss BD-2 Blues Driver pedal" })
+    expect(screen.getByText("实物图")).toBeInTheDocument()
   })
 
   it("navigates to detail from the card media area", async () => {
@@ -359,37 +379,39 @@ describe("pedal feature components", () => {
     expect(screen.queryByText("铺底")).not.toBeInTheDocument()
   })
 
-  it("renders the detail blueprint with static knob and I/O labels", async () => {
+  it("keeps a photo-pending detail honest and blueprint-free", async () => {
     vi.mocked(getPedal).mockResolvedValue(bossRv6)
 
     renderWithQueryClient(<PedalDetailPage id="6" onNavigate={vi.fn()} />)
 
-    expect(
-      await screen.findByRole("group", { name: "Boss RV-6 blueprint" })
-    ).toBeInTheDocument()
-    expect(screen.getByText("E.LEVEL")).toBeInTheDocument()
-    expect(screen.getByText("MODE")).toBeInTheDocument()
-    expect(screen.getByText(/OUTPUT B/)).toBeInTheDocument()
-    expect(screen.getByText(/INPUT A/)).toBeInTheDocument()
-    expect(
-      document.querySelector("[data-blueprint-layer='detail-engineering']")
-    ).toBeInTheDocument()
+    expect(await screen.findByText("照片待补")).toBeInTheDocument()
+    expect(screen.queryByText("E.LEVEL")).not.toBeInTheDocument()
+    expect(document.querySelector("svg[data-blueprint]")).not.toBeInTheDocument()
   })
 
-  it("keeps the detail blueprint static without interactive callouts", async () => {
-    vi.mocked(getPedal).mockResolvedValue(bossRv6)
+  it("shows reference-photo credit, license, source, and honest-use note", async () => {
+    vi.mocked(getPedal).mockResolvedValue(bossBd2)
 
-    renderWithQueryClient(<PedalDetailPage id="6" onNavigate={vi.fn()} />)
+    renderWithQueryClient(<PedalDetailPage id="2" onNavigate={vi.fn()} />)
 
-    await screen.findByRole("group", { name: "Boss RV-6 blueprint" })
-
+    expect(await screen.findByText("El Grafo")).toBeInTheDocument()
     expect(
-      screen.queryByRole("button", { name: "E.LEVEL" })
-    ).not.toBeInTheDocument()
-    expect(screen.queryByLabelText("E.LEVEL anchor")).not.toBeInTheDocument()
+      screen.getByRole("link", { name: "CC BY-SA 4.0" })
+    ).toHaveAttribute(
+      "href",
+      "https://creativecommons.org/licenses/by-sa/4.0/"
+    )
     expect(
-      document.querySelector("[data-blueprint-layer='detail-callouts']")
-    ).not.toBeInTheDocument()
+      screen.getByRole("link", { name: "查看图片来源" })
+    ).toHaveAttribute(
+      "href",
+      "https://commons.wikimedia.org/wiki/File:BOSS_Blues_Driver_BD-2.jpg"
+    )
+    expect(
+      screen.getByText(
+        "型号参考图用于识别产品；实际出租单元可能有正常使用痕迹。"
+      )
+    ).toBeInTheDocument()
   })
 
   it("keeps out-of-stock pedal details visible with unavailable copy", async () => {

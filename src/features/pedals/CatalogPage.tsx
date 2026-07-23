@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query"
 import {
   AlertCircle,
   Boxes,
-  Loader2,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -263,17 +262,21 @@ export function CatalogPage({
         ) : null}
 
         {isLoading ? (
-          <section className="grid min-h-64 place-items-center border border-dashed border-border">
-            <div
-              className="flex items-center gap-2 text-sm text-muted-foreground"
-              role="status"
-            >
-              <Loader2
-                aria-hidden="true"
-                className="size-4 animate-spin motion-reduce:animate-none"
-              />
-              {t("catalog.loading")}
-            </div>
+          <section
+            aria-label={t("catalog.loading")}
+            className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
+            role="status"
+          >
+            {[0, 1, 2].map((item) => (
+              <div className="grid border border-border" key={item}>
+                <div className="aspect-[4/3] animate-pulse bg-muted motion-reduce:animate-none" />
+                <div className="grid gap-4 p-5">
+                  <div className="h-3 w-2/5 animate-pulse bg-muted motion-reduce:animate-none" />
+                  <div className="h-8 w-4/5 animate-pulse bg-muted motion-reduce:animate-none" />
+                  <div className="mt-4 h-16 animate-pulse border-t border-border bg-muted/45 motion-reduce:animate-none" />
+                </div>
+              </div>
+            ))}
           </section>
         ) : pedals.length === 0 ? (
           <section className="grid min-h-64 place-items-center border border-dashed border-border p-6 text-center">

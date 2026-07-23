@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeft, Loader2 } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
 import { useI18n } from "@/i18n/useI18n"
@@ -46,16 +46,17 @@ export function PedalDetailPage({
         </a>
 
         {pedalQuery.isPending ? (
-          <section className="grid min-h-72 place-items-center border border-dashed border-border">
-            <div
-              className="flex items-center gap-2 text-sm text-muted-foreground"
-              role="status"
-            >
-              <Loader2
-                aria-hidden="true"
-                className="size-4 animate-spin motion-reduce:animate-none"
-              />
-              {t("detail.loading")}
+          <section
+            aria-label={t("detail.loading")}
+            className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(340px,0.9fr)]"
+            role="status"
+          >
+            <div className="aspect-[4/3] min-h-72 animate-pulse bg-muted motion-reduce:animate-none" />
+            <div className="grid content-start gap-4">
+              <div className="h-4 w-24 animate-pulse bg-muted motion-reduce:animate-none" />
+              <div className="h-12 w-4/5 animate-pulse bg-muted motion-reduce:animate-none" />
+              <div className="h-20 animate-pulse bg-muted motion-reduce:animate-none" />
+              <div className="mt-2 h-24 animate-pulse border border-border bg-muted/50 motion-reduce:animate-none" />
             </div>
           </section>
         ) : pedalQuery.isError ? (
@@ -67,41 +68,76 @@ export function PedalDetailPage({
           </section>
         ) : (
           <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(340px,0.9fr)]">
-            <PedalMedia pedal={pedalQuery.data} variant="detail" />
-            <section className="grid min-w-0 content-start gap-5">
+            <section className="grid min-w-0 content-start gap-3">
+              <PedalMedia pedal={pedalQuery.data} variant="detail" />
+              {pedalQuery.data.assetSource === "reference_photo" &&
+              pedalQuery.data.imageCredit &&
+              pedalQuery.data.imageLicense &&
+              pedalQuery.data.imageLicenseUrl &&
+              pedalQuery.data.imageSourceUrl ? (
+                <div className="grid gap-2 border-l-2 border-foreground/20 pl-3 text-xs text-muted-foreground">
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span>{t("media.credit")}</span>
+                    <strong className="font-semibold text-foreground">
+                      {pedalQuery.data.imageCredit}
+                    </strong>
+                    <span aria-hidden="true">·</span>
+                    <a
+                      className="font-medium text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+                      href={pedalQuery.data.imageLicenseUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      {pedalQuery.data.imageLicense}
+                    </a>
+                    <span aria-hidden="true">·</span>
+                    <a
+                      className="font-medium text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
+                      href={pedalQuery.data.imageSourceUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      {t("media.source")}
+                    </a>
+                  </p>
+                  <p>{t("media.referenceNotice")}</p>
+                </div>
+              ) : null}
+            </section>
+            <section className="grid min-w-0 content-start gap-6">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">
                   {pedalQuery.data.brand}
                 </p>
-                <h1 className="text-4xl font-semibold tracking-normal">
+                <h1 className="mt-1 text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl">
                   {pedalQuery.data.model}
                 </h1>
-                <p className="mt-3 text-muted-foreground">
+                <p className="mt-4 max-w-xl leading-7 text-muted-foreground">
                   {getPedalDescription(pedalQuery.data, t)}
                 </p>
               </div>
-              <dl className="grid grid-cols-3 gap-3 border border-border p-4">
+              <dl className="grid grid-cols-3 border border-border">
                 <div>
-                  <dt className="text-xs text-muted-foreground">
+                  <dt className="px-4 pt-4 text-xs text-muted-foreground">
                     {t("detail.type")}
                   </dt>
-                  <dd className="font-medium">
+                  <dd className="px-4 pb-4 font-medium">
                     {getPedalTypeLabel(pedalQuery.data.type, t)}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">
+                <div className="border-l border-border">
+                  <dt className="px-4 pt-4 text-xs text-muted-foreground">
                     {t("detail.daily")}
                   </dt>
-                  <dd className="font-medium tabular-nums">
+                  <dd className="px-4 pb-4 font-medium tabular-nums">
                     {formatMoney(pedalQuery.data.dailyRate, locale)}
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">
+                <div className="border-l border-border">
+                  <dt className="px-4 pt-4 text-xs text-muted-foreground">
                     {t("detail.stock")}
                   </dt>
-                  <dd className="font-medium">
+                  <dd className="px-4 pb-4 font-medium">
                     {pedalQuery.data.stockCount > 0
                       ? t("card.available", {
                           count: pedalQuery.data.stockCount,
