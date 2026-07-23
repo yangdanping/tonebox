@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react"
 
+import { AsciiImage } from "@/components/media/AsciiImage"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/useI18n"
 import { cn } from "@/lib/utils"
@@ -24,6 +25,8 @@ interface CatalogUrlState {
   selectedToneTag?: string
   selectedType?: string
 }
+
+const CATALOG_HERO_FOCAL_POINT = { x: 0.5, y: 0.58 } as const
 
 function readCatalogUrlState(): CatalogUrlState {
   const searchParams = new URLSearchParams(window.location.search)
@@ -167,6 +170,19 @@ export function CatalogPage({
             <span>{t("catalog.loaded", { count: pedals.length })}</span>
           </div>
         </header>
+
+        <AsciiImage
+          alt={t("catalog.heroAlt")}
+          background="#070707"
+          backdropOpacity={0.28}
+          cellSize={10}
+          className="aspect-[4/3] min-h-64 border border-black/10 sm:aspect-[16/7] lg:aspect-[16/5]"
+          contrast={1.22}
+          fetchPriority="high"
+          focalPoint={CATALOG_HERO_FOCAL_POINT}
+          loading="eager"
+          src="/images/home/tonebox-pedalboard.jpg"
+        />
 
         <section className="grid gap-3">
           <label className="grid gap-2">

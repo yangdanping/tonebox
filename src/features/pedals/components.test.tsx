@@ -155,6 +155,23 @@ describe("pedal feature components", () => {
     await screen.findByRole("link", { name: "Dispatch Master" })
   })
 
+  it("places the Diamond pedalboard banner before catalog selection", () => {
+    renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
+
+    const banner = screen.getByRole("img", {
+      name: "舞台上的吉他效果器踏板板",
+    })
+    const search = screen.getByRole("searchbox", {
+      name: "搜索音色或型号",
+    })
+
+    expect(banner).toHaveAttribute("data-effect", "diamond")
+    expect(
+      banner.compareDocumentPosition(search) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
+
   it("keeps tone filters while omitting descriptions and tone tags from catalog cards", async () => {
     renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
 

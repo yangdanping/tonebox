@@ -52,6 +52,8 @@ iframe 会带入第三方界面、网络依赖和不可控交互，不适合首�
   contrast={1.18}
   effect="diamond"
   focalPoint={{ x: 0.5, y: 0.58 }}
+  fetchPriority="high"
+  loading="eager"
   src="/images/home/tonebox-pedalboard.jpg"
 />
 ```
@@ -77,6 +79,8 @@ interface AsciiImageProps {
   fit?: AsciiImageFit
   focalPoint?: { x: number; y: number }
   maxDevicePixelRatio?: number
+  loading?: "eager" | "lazy"
+  fetchPriority?: "high" | "low" | "auto"
   className?: string
 }
 ```
@@ -94,8 +98,11 @@ interface AsciiImageProps {
 - `fit = "cover"`
 - `focalPoint = { x: 0.5, y: 0.5 }`
 - `maxDevicePixelRatio = 2`
+- `loading = "lazy"`
+- `fetchPriority = "auto"`
 
 数值 props 必须收敛到安全范围，避免极端值造成空白、超大绘制循环或内存浪费。
+组件默认提供 16:9 比例；调用方可以用 `className` 覆盖。首页横幅是首屏内容，因此显式使用 `loading="eager"` 和 `fetchPriority="high"`。
 
 ## 渲染流程
 
@@ -131,4 +138,3 @@ interface AsciiImageProps {
 - 页面测试确保横幅位于搜索控件之前且使用项目内图片。
 - 浏览器检查中文桌面、390px 移动端、浅色/深色主题、无横向溢出与控制台错误。
 - 完整运行 `pnpm test`、`pnpm lint`、`pnpm typecheck`、`pnpm build`。
-

@@ -1,6 +1,6 @@
 # ToneBox Diamond Hero Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Add a reusable, responsive Canvas image component with a default Diamond effect and use the supplied pedalboard photo as the catalog’s top identity banner.
 
@@ -18,6 +18,7 @@
 - The banner sits after the existing brand header and before search, filters and products.
 - The effect has no continuous animation.
 - The original source file is copied unchanged to `public/images/home/tonebox-pedalboard.jpg`.
+- The reusable component defaults to a 16:9 box and `lazy` / `auto` image loading; the catalog hero opts into `eager` / `high`.
 
 ---
 
@@ -33,7 +34,7 @@
 - Produces: `AsciiImageEffect`, `AsciiImageColorMode`, `AsciiImageFit`, `AsciiImageOptions`, `AsciiImageOptionsInput`, `resolveAsciiImageOptions(input)`, `getImagePlacement(input)`, `getDiamondSample(input)`, and `drawAsciiImage(input)`.
 - Consumes: browser `CanvasRenderingContext2D`, `CanvasImageSource` and `OffscreenCanvas | HTMLCanvasElement`.
 
-- [ ] **Step 1: Write failing option and geometry tests**
+- [x] **Step 1: Write failing option and geometry tests**
 
 ```ts
 expect(resolveAsciiImageOptions({})).toMatchObject({
@@ -76,13 +77,13 @@ expect(
 ).toBeGreaterThan(4)
 ```
 
-- [ ] **Step 2: Run the focused test and observe the missing-module failure**
+- [x] **Step 2: Run the focused test and observe the missing-module failure**
 
 Run: `pnpm test src/components/media/ascii-image.test.ts`
 
 Expected: FAIL because `./ascii-image` does not exist.
 
-- [ ] **Step 3: Implement defaults, clamps, placement and sample calculation**
+- [x] **Step 3: Implement defaults, clamps, placement and sample calculation**
 
 ```ts
 export function resolveAsciiImageOptions(
@@ -111,11 +112,11 @@ export function getDiamondSample(input: {
 
 Use `clamp(value, min, max)`, Rec. 709 luminance weights `0.2126 / 0.7152 / 0.0722`, and a radius range of `cellSize * 0.08` through `cellSize * 0.68`.
 
-- [ ] **Step 4: Implement one-pass Canvas drawing**
+- [x] **Step 4: Implement one-pass Canvas drawing**
 
 `drawAsciiImage` must clear and fill the visible Canvas, place the source into a same-sized sampling Canvas, optionally draw it as a low-opacity backdrop, then read one `ImageData` buffer and draw four-point Diamond paths from the buffer. Scale the visible context once for DPR; do not call `getImageData` per cell.
 
-- [ ] **Step 5: Run the focused test**
+- [x] **Step 5: Run the focused test**
 
 Run: `pnpm test src/components/media/ascii-image.test.ts`
 
@@ -133,7 +134,7 @@ Expected: PASS.
 - Consumes: `drawAsciiImage` and `resolveAsciiImageOptions` from Task 1.
 - Produces: `AsciiImageProps` and `AsciiImage`.
 
-- [ ] **Step 1: Write failing component tests**
+- [x] **Step 1: Write failing component tests**
 
 ```tsx
 render(<AsciiImage alt="Pedalboard on stage" src="/pedalboard.jpg" />)
@@ -149,13 +150,13 @@ expect(screen.getByAltText("Pedalboard on stage")).toBeVisible()
 
 Add a second test passing `cellSize={14}`, `contrast={1.4}` and `fit="contain"` and verify the component reaches the drawing function with resolved values.
 
-- [ ] **Step 2: Run the focused test and observe the missing-component failure**
+- [x] **Step 2: Run the focused test and observe the missing-component failure**
 
 Run: `pnpm test src/components/media/AsciiImage.test.tsx`
 
 Expected: FAIL because `./AsciiImage` does not exist.
 
-- [ ] **Step 3: Implement image loading, resize and drawing**
+- [x] **Step 3: Implement image loading, resize and drawing**
 
 ```ts
 export interface AsciiImageProps
@@ -164,6 +165,8 @@ export interface AsciiImageProps
   src: string
   alt: string
   crossOrigin?: "anonymous" | "use-credentials"
+  loading?: "eager" | "lazy"
+  fetchPriority?: "high" | "low" | "auto"
 }
 
 export function AsciiImage({
@@ -184,7 +187,7 @@ Use:
 - component state only for `"loading" | "ready" | "fallback"`;
 - `try/catch` around drawing so missing Canvas context or tainted remote images reveal the source `<img>`.
 
-- [ ] **Step 4: Run focused tests**
+- [x] **Step 4: Run focused tests**
 
 Run: `pnpm test src/components/media/AsciiImage.test.tsx src/components/media/ascii-image.test.ts`
 
@@ -205,7 +208,7 @@ Expected: PASS without console errors.
 - Consumes: `AsciiImage` from Task 2.
 - Produces: a catalog hero before the search section.
 
-- [ ] **Step 1: Add a failing catalog-order test**
+- [x] **Step 1: Add a failing catalog-order test**
 
 ```ts
 const banner = await screen.findByRole("img", {
@@ -219,13 +222,13 @@ expect(
 expect(banner).toHaveAttribute("data-effect", "diamond")
 ```
 
-- [ ] **Step 2: Run the catalog test and observe the missing-banner failure**
+- [x] **Step 2: Run the catalog test and observe the missing-banner failure**
 
 Run: `pnpm test src/features/pedals/components.test.tsx`
 
 Expected: FAIL because the banner role is absent.
 
-- [ ] **Step 3: Copy the image unchanged and verify it**
+- [x] **Step 3: Copy the image unchanged and verify it**
 
 ```bash
 mkdir -p public/images/home
@@ -237,7 +240,7 @@ shasum -a 256 /Users/yangdanping/Downloads/home-banner.jpg \
 
 Expected: both hashes match; file remains JPEG, `378 × 240`.
 
-- [ ] **Step 4: Add translated alternative text and the banner**
+- [x] **Step 4: Add translated alternative text and the banner**
 
 Add:
 
@@ -256,12 +259,14 @@ Render after `<header>`:
   cellSize={10}
   className="min-h-64 aspect-[4/3] sm:aspect-[16/7] lg:aspect-[16/5]"
   contrast={1.22}
+  fetchPriority="high"
   focalPoint={{ x: 0.5, y: 0.58 }}
+  loading="eager"
   src="/images/home/tonebox-pedalboard.jpg"
 />
 ```
 
-- [ ] **Step 5: Run the catalog and component tests**
+- [x] **Step 5: Run the catalog and component tests**
 
 Run: `pnpm test src/features/pedals/components.test.tsx src/components/media/AsciiImage.test.tsx`
 
@@ -280,13 +285,13 @@ Expected: PASS.
 - Consumes: the complete banner feature.
 - Produces: a verified safe checkpoint.
 
-- [ ] **Step 1: Run the complete frontend gate**
+- [x] **Step 1: Run the complete frontend gate**
 
 Run: `pnpm test && pnpm lint && pnpm typecheck && pnpm build`
 
 Expected: all commands exit `0`.
 
-- [ ] **Step 2: Inspect desktop and mobile**
+- [x] **Step 2: Inspect desktop and mobile**
 
 Check the live app at `http://localhost:5174/` at desktop width and `390 × 844`:
 
@@ -298,11 +303,11 @@ Check the live app at `http://localhost:5174/` at desktop width and `390 × 844`
 - light and dark themes do not reduce canvas contrast;
 - the browser console has no warning or error.
 
-- [ ] **Step 3: Verify the source fallback**
+- [x] **Step 3: Verify the source fallback**
 
 Temporarily use an invalid image URL in browser-controlled runtime or rely on the focused component test. Confirm the original-image fallback behavior and restore the real source before committing.
 
-- [ ] **Step 4: Inspect repository boundaries**
+- [x] **Step 4: Inspect repository boundaries**
 
 Run:
 
@@ -313,7 +318,7 @@ git status --short
 
 Confirm `.superpowers/` and `.vscode/` remain untracked and unstaged.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add \
