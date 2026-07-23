@@ -330,3 +330,38 @@ git add \
   src/i18n/translation.ts
 git commit -m "feat(catalog): add diamond pedalboard hero"
 ```
+
+### Task 5: Full-Bleed Hero Follow-up
+
+**Files:**
+
+- Modify: `src/features/pedals/CatalogPage.tsx`
+- Modify: `src/features/pedals/ToneBoxBrand.tsx`
+- Test: `src/features/pedals/components.test.tsx`
+
+**Interfaces:**
+
+- Consumes: the Diamond hero delivered by Tasks 1–4.
+- Produces: a full-width top hero with a transparent overlaid catalog header and a separate centered catalog-content container.
+
+- [x] **Step 1: Add a failing structural test**
+
+Assert that `catalog-hero` contains the accessible banner and `header`, that the header is `absolute` and `bg-transparent`, and that the search input belongs to `catalog-content` rather than the hero.
+
+- [x] **Step 2: Verify the old contained layout fails**
+
+Run: `pnpm test src/features/pedals/components.test.tsx`
+
+Expected: FAIL because `catalog-hero` is absent.
+
+- [x] **Step 3: Split the page into full-width hero and centered content**
+
+Move `AsciiImage` and the absolute Header into a top-level `relative isolate w-full` section. Keep search, filters, errors and product results inside the existing `max-w-7xl` width.
+
+- [x] **Step 4: Add the overlay brand appearance**
+
+Add `appearance="overlay"` to `ToneBoxBrand`; use white strokes/text and `fill-black/55` for the central brand plane so light and dark page themes render identically over the image.
+
+- [x] **Step 5: Verify tests and real layouts**
+
+Run the focused component test, then inspect desktop and `390 × 844` in light and dark themes. Confirm the hero touches both horizontal edges and the top edge, Header remains readable, horizontal overflow is absent and browser logs have no warning or error.

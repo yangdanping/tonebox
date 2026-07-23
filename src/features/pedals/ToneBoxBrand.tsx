@@ -1,6 +1,19 @@
-export function ToneBoxBrand() {
+import { cn } from "@/lib/utils"
+
+export function ToneBoxBrand({
+  appearance = "default",
+  className,
+}: {
+  appearance?: "default" | "overlay"
+  className?: string
+}) {
   return (
-    <h1 className="flex min-w-0 items-center gap-3 text-balance">
+    <h1
+      className={cn(
+        "flex min-w-0 items-center gap-3 text-balance",
+        className
+      )}
+    >
       <svg
         aria-hidden="true"
         className="size-11 shrink-0 sm:size-12"
@@ -18,7 +31,12 @@ export function ToneBoxBrand() {
           <path d="m50 28 10-9L43 8 32 18l18 10Z" />
           <path d="M14 28v19l18 10V39M50 28v19L32 57" />
           <path
-            className="fill-background"
+            className={
+              appearance === "overlay"
+                ? "fill-black/55"
+                : "fill-background"
+            }
+            data-testid="tonebox-brand-plane"
             d="m14 28 18-10 18 10-18 11-18-11Z"
           />
           <path d="M36 2v23M36 2l12 4v10" />

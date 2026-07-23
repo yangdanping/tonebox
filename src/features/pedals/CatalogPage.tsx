@@ -159,31 +159,43 @@ export function CatalogPage({
 
   return (
     <main className="min-h-svh bg-background text-foreground" id="main-content">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-7 px-4 py-5 sm:px-6 lg:px-8">
-        <header className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
-          <ToneBoxBrand />
-          <div
-            aria-live="polite"
-            className="flex items-center gap-2 text-sm text-muted-foreground"
-          >
-            <Boxes aria-hidden="true" className="size-4" />
-            <span>{t("catalog.loaded", { count: pedals.length })}</span>
-          </div>
-        </header>
-
+      <section
+        className="relative isolate w-full overflow-hidden bg-black"
+        data-testid="catalog-hero"
+      >
         <AsciiImage
           alt={t("catalog.heroAlt")}
           background="#070707"
           backdropOpacity={0.28}
           cellSize={10}
-          className="aspect-[4/3] min-h-64 border border-black/10 sm:aspect-[16/7] lg:aspect-[16/5]"
+          className="aspect-[4/3] min-h-72 border-0 sm:aspect-[16/7] lg:aspect-[16/5]"
           contrast={1.22}
           fetchPriority="high"
           focalPoint={CATALOG_HERO_FOCAL_POINT}
           loading="eager"
           src="/images/home/tonebox-pedalboard.jpg"
         />
+        <header className="absolute inset-x-0 top-0 z-10 bg-transparent text-white">
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+            <ToneBoxBrand
+              appearance="overlay"
+              className="drop-shadow-md"
+            />
+            <div
+              aria-live="polite"
+              className="flex items-center gap-2 text-sm text-white/85 drop-shadow-sm"
+            >
+              <Boxes aria-hidden="true" className="size-4" />
+              <span>{t("catalog.loaded", { count: pedals.length })}</span>
+            </div>
+          </div>
+        </header>
+      </section>
 
+      <div
+        className="mx-auto flex w-full max-w-7xl flex-col gap-7 px-4 py-7 sm:px-6 lg:px-8"
+        data-testid="catalog-content"
+      >
         <section className="grid gap-3">
           <label className="grid gap-2">
             <span className="text-sm font-medium">

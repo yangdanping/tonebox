@@ -155,9 +155,12 @@ describe("pedal feature components", () => {
     await screen.findByRole("link", { name: "Dispatch Master" })
   })
 
-  it("places the Diamond pedalboard banner before catalog selection", () => {
+  it("uses the full-bleed Diamond hero as a transparent header backdrop", () => {
     renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
 
+    const hero = screen.getByTestId("catalog-hero")
+    const content = screen.getByTestId("catalog-content")
+    const header = screen.getByRole("banner")
     const banner = screen.getByRole("img", {
       name: "舞台上的吉他效果器踏板板",
     })
@@ -166,6 +169,15 @@ describe("pedal feature components", () => {
     })
 
     expect(banner).toHaveAttribute("data-effect", "diamond")
+    expect(hero).toHaveClass("w-full")
+    expect(hero).toContainElement(header)
+    expect(hero).toContainElement(banner)
+    expect(header).toHaveClass("absolute", "bg-transparent")
+    expect(content).toContainElement(search)
+    expect(hero).not.toContainElement(search)
+    expect(screen.getByTestId("tonebox-brand-plane")).toHaveClass(
+      "fill-black/55"
+    )
     expect(
       banner.compareDocumentPosition(search) &
         Node.DOCUMENT_POSITION_FOLLOWING
