@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import {
   AlertCircle,
   Boxes,
+  ChevronDown,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -104,8 +105,11 @@ export function CatalogPage({
   const { t } = useI18n()
   const [urlState, setUrlState] =
     React.useState<CatalogUrlState>(readCatalogUrlState)
+  const [filtersExpanded, setFiltersExpanded] = React.useState(false)
   const urlStateRef = React.useRef(urlState)
   const { query, selectedToneTag, selectedType } = urlState
+  const activeFilterCount =
+    Number(selectedType !== undefined) + Number(selectedToneTag !== undefined)
   const deferredQuery = React.useDeferredValue(query)
 
   const updateUrlState = React.useCallback(
@@ -222,47 +226,94 @@ export function CatalogPage({
         </section>
 
         <section className="grid gap-3">
-          <div className="flex items-center gap-2 text-sm font-medium">
+          <div className="hidden items-center gap-2 text-sm font-medium lg:flex">
             <SlidersHorizontal aria-hidden="true" className="size-4" />
             {t("catalog.filters")}
           </div>
-          <fieldset className="flex flex-wrap gap-2">
-            <legend className="sr-only">{t("catalog.typeFilters")}</legend>
-            <FilterButton
-              active={selectedType === undefined}
-              onClick={() => updateUrlState({ selectedType: undefined })}
-            >
-              {t("catalog.allTypes")}
-            </FilterButton>
-            {pedalTypes.map((type) => (
-              <FilterButton
-                active={selectedType === type.slug}
-                key={type.id}
-                onClick={() => updateUrlState({ selectedType: type.slug })}
-                pedalType={type.slug}
-              >
-                {getPedalTypeLabel(type, t)}
-              </FilterButton>
-            ))}
-          </fieldset>
-          <fieldset className="flex flex-wrap gap-2">
-            <legend className="sr-only">{t("catalog.toneFilters")}</legend>
-            <FilterButton
-              active={selectedToneTag === undefined}
-              onClick={() => updateUrlState({ selectedToneTag: undefined })}
-            >
-              {t("catalog.allTones")}
-            </FilterButton>
-            {toneTags.map((tag) => (
-              <FilterButton
-                active={selectedToneTag === tag.slug}
-                key={tag.id}
-                onClick={() => updateUrlState({ selectedToneTag: tag.slug })}
-              >
-                {getToneTagLabel(tag, t)}
-              </FilterButton>
-            ))}
-          </fieldset>
+          <Button
+            aria-controls="catalog-filter-groups"
+            aria-expanded={filtersExpanded}
+            className="min-h-11 w-full justify-between lg:hidden"
+            onClick={() => setFiltersExpanded((expanded) => !expanded)}
+            type="button"
+            variant="outline"
+          >
+            <span className="flex items-center gap-2">
+              <SlidersHorizontal aria-hidden="true" className="size-4" />
+              {t("catalog.filters")}
+              {activeFilterCount > 0 ? (
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
+                  {activeFilterCount}
+                </span>
+              ) : null}
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                "size-4 transition-transform duration-150 motion-reduce:transition-none",
+                filtersExpanded && "rotate-180"
+              )}
+            />
+          </Button>
+          <div
+            className={cn(
+              "gap-5",
+              filtersExpanded ? "grid" : "hidden",
+              "lg:grid"
+            )}
+            data-testid="catalog-filter-groups"
+            id="catalog-filter-groups"
+          >
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-medium">
+                {t("catalog.typeFilters")}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                <FilterButton
+                  active={selectedType === undefined}
+                  onClick={() => updateUrlState({ selectedType: undefined })}
+                >
+                  {t("catalog.allTypes")}
+                </FilterButton>
+                {pedalTypes.map((type) => (
+                  <FilterButton
+                    active={selectedType === type.slug}
+                    key={type.id}
+                    onClick={() => updateUrlState({ selectedType: type.slug })}
+                    pedalType={type.slug}
+                  >
+                    {getPedalTypeLabel(type, t)}
+                  </FilterButton>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset className="grid gap-2">
+              <legend className="text-sm font-medium">
+                {t("catalog.toneFilters")}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                <FilterButton
+                  active={selectedToneTag === undefined}
+                  onClick={() =>
+                    updateUrlState({ selectedToneTag: undefined })
+                  }
+                >
+                  {t("catalog.allTones")}
+                </FilterButton>
+                {toneTags.map((tag) => (
+                  <FilterButton
+                    active={selectedToneTag === tag.slug}
+                    key={tag.id}
+                    onClick={() =>
+                      updateUrlState({ selectedToneTag: tag.slug })
+                    }
+                  >
+                    {getToneTagLabel(tag, t)}
+                  </FilterButton>
+                ))}
+              </div>
+            </fieldset>
+          </div>
         </section>
 
         {error ? (

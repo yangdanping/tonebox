@@ -155,6 +155,31 @@ describe("pedal feature components", () => {
     await screen.findByRole("link", { name: "Dispatch Master" })
   })
 
+  it("keeps mobile filters collapsed until requested and exposes active filters", async () => {
+    window.history.replaceState(null, "", "/?type=delay&tone=wash")
+
+    renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
+
+    const trigger = screen.getByRole("button", { name: /筛选/ })
+    const groups = screen.getByTestId("catalog-filter-groups")
+
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+    expect(trigger).toHaveAttribute(
+      "aria-controls",
+      "catalog-filter-groups"
+    )
+    expect(within(trigger).getByText("2")).toBeInTheDocument()
+    expect(groups).toHaveClass("hidden", "lg:grid")
+
+    fireEvent.click(trigger)
+
+    expect(trigger).toHaveAttribute("aria-expanded", "true")
+    expect(groups).toHaveClass("grid")
+    expect(groups).not.toHaveClass("hidden")
+
+    await screen.findByRole("link", { name: "Dispatch Master" })
+  })
+
   it("uses the full-bleed Diamond hero as a transparent header backdrop", () => {
     renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
 
