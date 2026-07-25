@@ -100,6 +100,19 @@ function renderWithQueryClient(ui: React.ReactElement) {
   )
 }
 
+function expectCatalogResultGridLayout(grid: HTMLElement) {
+  expect(grid).toHaveClass("grid")
+  expect(grid).toHaveClass("sm:grid-cols-2")
+  expect(grid).toHaveClass("2xl:grid-cols-3")
+  expect(grid).not.toHaveClass("xl:grid-cols-3")
+  expect(grid).not.toHaveClass("grid-cols-4")
+  expect(grid).not.toHaveClass("sm:grid-cols-4")
+  expect(grid).not.toHaveClass("md:grid-cols-4")
+  expect(grid).not.toHaveClass("lg:grid-cols-4")
+  expect(grid).not.toHaveClass("xl:grid-cols-4")
+  expect(grid).not.toHaveClass("2xl:grid-cols-4")
+}
+
 describe("pedal feature components", () => {
   afterEach(() => {
     cleanup()
@@ -205,13 +218,20 @@ describe("pedal feature components", () => {
     expect(controls).toContainElement(search)
     expect(results).toContainElement(card)
     expect(results).toHaveClass("min-w-0")
-    expect(grid).toHaveClass(
-      "grid",
-      "sm:grid-cols-2",
-      "2xl:grid-cols-3"
-    )
-    expect(grid).not.toHaveClass("xl:grid-cols-3", "grid-cols-4")
+    expectCatalogResultGridLayout(grid)
     expect(heroHeaderInner).toHaveClass("max-w-[96rem]")
+  })
+
+  it("uses the same bounded layout for the pending catalog grid", async () => {
+    vi.mocked(listPedals).mockImplementation(() => new Promise(() => {}))
+
+    renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
+
+    const results = screen.getByTestId("catalog-results")
+    const loadingGrid = await screen.findByRole("status")
+
+    expect(results).toContainElement(loadingGrid)
+    expectCatalogResultGridLayout(loadingGrid)
   })
 
   it("uses the full-bleed Diamond hero as a transparent header backdrop", () => {
