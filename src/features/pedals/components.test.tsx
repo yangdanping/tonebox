@@ -180,6 +180,40 @@ describe("pedal feature components", () => {
     await screen.findByRole("link", { name: "Dispatch Master" })
   })
 
+  it("places controls beside a bounded one-to-three-column result grid", async () => {
+    renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
+
+    const modelLink = await screen.findByRole("link", {
+      name: "Dispatch Master",
+    })
+    const content = screen.getByTestId("catalog-content")
+    const controls = screen.getByTestId("catalog-controls")
+    const results = screen.getByTestId("catalog-results")
+    const grid = screen.getByTestId("catalog-grid")
+    const search = screen.getByRole("searchbox", {
+      name: "搜索音色或型号",
+    })
+    const card = modelLink.closest("article")
+    const heroHeaderInner = screen.getByRole("banner").firstElementChild
+
+    expect(content).toHaveClass(
+      "max-w-[96rem]",
+      "lg:grid-cols-[16rem_minmax(0,1fr)]",
+      "lg:gap-8"
+    )
+    expect(controls).toHaveClass("lg:sticky", "lg:top-6")
+    expect(controls).toContainElement(search)
+    expect(results).toContainElement(card)
+    expect(results).toHaveClass("min-w-0")
+    expect(grid).toHaveClass(
+      "grid",
+      "sm:grid-cols-2",
+      "2xl:grid-cols-3"
+    )
+    expect(grid).not.toHaveClass("xl:grid-cols-3", "grid-cols-4")
+    expect(heroHeaderInner).toHaveClass("max-w-[96rem]")
+  })
+
   it("uses the full-bleed Diamond hero as a transparent header backdrop", () => {
     renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
 
