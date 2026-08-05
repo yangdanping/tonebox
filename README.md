@@ -50,6 +50,7 @@ tonebox_server/  Hono、Zod、PostgreSQL、session 与订单事务
 
 ## 文档入口
 
+- [下一会话交接](HANDOFF.md)：恢复环境、人工冒烟和下一实施里程碑
 - [项目状态](docs/project-status.md)：现在能做什么、验证到哪里、下一步是什么
 - [系统架构](docs/architecture.md)：前端、API、session、订单和库存数据流
 - [关键决策](docs/decisions.md)：保留与废弃方向背后的原因
@@ -57,7 +58,7 @@ tonebox_server/  Hono、Zod、PostgreSQL、session 与订单事务
 - [个人 Agent 协作方法论](docs/agent-collaboration-methodology.md)：可复用流程与面试回答
 - [产品媒体授权清单](docs/product-media-attribution.md)：图片来源、许可证和维护规则
 
-已完成的 review、handoff、spec 和 plan 不再保留在工作树；需要追溯时使用 Git 历史。
+工作树只保留一份当前 `HANDOFF.md`。已完成的 review、历史 handoff、spec 和 plan 需要通过 Git 历史追溯。
 
 ## 验证
 

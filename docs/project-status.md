@@ -1,8 +1,8 @@
 # ToneBox 当前项目状态
 
 > 最近核对：2026-08-05
-> 前端分支：`codex/rentable-catalog-availability`
-> 后端分支：`codex/tonebox-quality-hardening`
+> 前端分支：`main`
+> 后端分支：`main`
 
 ## 一句话状态
 
@@ -96,4 +96,4 @@ ToneBox 已经从效果器目录原型进入可验收的双角色租赁原型：
 
 ## Git 与恢复
 
-前后端分别位于独立 Git 仓库和功能分支，没有自动合并或推送。已完成的阶段 review、设计、计划和 handoff 已从工作树收敛；需要查看原文、执行顺序或当时测试数字时，使用对应仓库的 Git 历史。
+前后端分别位于独立 Git 仓库，当前都只保留本地 `main`，没有远端分支或额外 worktree，也没有配置 Git remote。唯一续作入口是根目录 [HANDOFF](../HANDOFF.md)；已完成的阶段 review、设计、计划和历史 handoff 通过对应仓库的 Git 历史追溯。
