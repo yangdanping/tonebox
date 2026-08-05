@@ -55,6 +55,11 @@ const messages: Record<Locale, Record<string, string>> = {
     "detail.type": "类型",
     "detail.daily": "日租",
     "detail.stock": "库存",
+    "routes.login": "登录",
+    "routes.orders": "我的订单",
+    "routes.orderDetail": "订单详情",
+    "routes.adminOrders": "订单管理",
+    "routes.notFound": "页面不存在",
     "pedalTypes.drive": "过载",
     "pedalTypes.delay": "延迟",
     "pedalTypes.reverb": "混响",
@@ -135,6 +140,11 @@ const messages: Record<Locale, Record<string, string>> = {
     "detail.type": "type",
     "detail.daily": "daily",
     "detail.stock": "stock",
+    "routes.login": "Sign in",
+    "routes.orders": "My orders",
+    "routes.orderDetail": "Order details",
+    "routes.adminOrders": "Order management",
+    "routes.notFound": "Page not found",
   },
 }
 

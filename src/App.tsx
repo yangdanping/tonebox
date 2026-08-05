@@ -1,15 +1,10 @@
 import * as React from "react"
 
+import { resolveAppRoute } from "@/app-routes"
 import { CatalogPage } from "@/features/pedals/CatalogPage"
 import { PedalDetailPage } from "@/features/pedals/PedalDetailPage"
 import { LocaleProvider } from "@/i18n/LocaleProvider"
 import { useI18n } from "@/i18n/useI18n"
-
-function getDetailId(path: string) {
-  const match = /^\/pedals\/(\d+)$/.exec(path)
-
-  return match?.[1] ?? null
-}
 
 export function App() {
   return (
@@ -38,7 +33,35 @@ function AppRoutes() {
     setPath(window.location.pathname)
   }, [])
 
-  const detailId = getDetailId(path)
+  const route = resolveAppRoute(path)
+
+  let page: React.ReactNode
+
+  switch (route.name) {
+    case "catalog":
+      page = <CatalogPage onNavigate={navigate} />
+      break
+    case "pedal-detail":
+      page = (
+        <PedalDetailPage id={route.id} key={route.id} onNavigate={navigate} />
+      )
+      break
+    case "login":
+      page = <RoutePlaceholder title={t("routes.login")} />
+      break
+    case "orders":
+      page = <RoutePlaceholder title={t("routes.orders")} />
+      break
+    case "order-detail":
+      page = <RoutePlaceholder title={t("routes.orderDetail")} />
+      break
+    case "admin-orders":
+      page = <RoutePlaceholder title={t("routes.adminOrders")} />
+      break
+    case "not-found":
+      page = <RoutePlaceholder title={t("routes.notFound")} />
+      break
+  }
 
   return (
     <>
@@ -48,12 +71,19 @@ function AppRoutes() {
       >
         {t("a11y.skipToContent")}
       </a>
-      {detailId !== null ? (
-        <PedalDetailPage id={detailId} key={detailId} onNavigate={navigate} />
-      ) : (
-        <CatalogPage onNavigate={navigate} />
-      )}
+      {page}
     </>
+  )
+}
+
+function RoutePlaceholder({ title }: { title: string }) {
+  return (
+    <main
+      className="grid min-h-svh place-items-center bg-background px-4 text-foreground"
+      id="main-content"
+    >
+      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+    </main>
   )
 }
 

@@ -1,68 +1,6 @@
 import type { Pedal, PedalFilters, PedalType, ToneTag } from "./pedals.types"
 
-type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
-
-type ApiOptions = {
-  baseUrl?: string
-  fetcher?: Fetcher
-  signal?: AbortSignal
-}
-
-type DataEnvelope<T> = {
-  data: T
-}
-
-type ErrorEnvelope = {
-  error?: {
-    code?: string
-    message?: string
-    details?: unknown
-  }
-}
-
-function getBaseUrl(baseUrl = import.meta.env.VITE_API_BASE_URL) {
-  if (!baseUrl || baseUrl.trim().length === 0) {
-    throw new Error("VITE_API_BASE_URL is required")
-  }
-
-  return baseUrl.trim().replace(/\/+$/, "")
-}
-
-function buildUrl(path: string, options: ApiOptions = {}) {
-  return `${getBaseUrl(options.baseUrl)}${path}`
-}
-
-async function readJson<T>(response: Response): Promise<T> {
-  let body: T
-
-  try {
-    body = (await response.json()) as T
-  } catch {
-    if (!response.ok) {
-      throw new Error(`Request failed: ${response.status}`)
-    }
-
-    throw new Error("Response was not valid JSON")
-  }
-
-  if (!response.ok) {
-    const errorBody = body as ErrorEnvelope
-    throw new Error(errorBody.error?.message ?? `Request failed: ${response.status}`)
-  }
-
-  return body
-}
-
-async function requestData<T>(path: string, options: ApiOptions = {}) {
-  const fetcher = options.fetcher ?? fetch
-  const url = buildUrl(path, options)
-  const response = options.signal
-    ? await fetcher(url, { signal: options.signal })
-    : await fetcher(url)
-  const body = await readJson<DataEnvelope<T>>(response)
-
-  return body.data
-}
+import { requestData, type ApiOptions } from "@/api/http"
 
 function toPedalsQuery(filters: PedalFilters) {
   const params = new URLSearchParams()
@@ -88,7 +26,10 @@ function toPedalsQuery(filters: PedalFilters) {
   return query ? `?${query}` : ""
 }
 
-export function listPedals(filters: PedalFilters = {}, options: ApiOptions = {}) {
+export function listPedals(
+  filters: PedalFilters = {},
+  options: ApiOptions = {}
+) {
   return requestData<Pedal[]>(`/pedals${toPedalsQuery(filters)}`, options)
 }
 

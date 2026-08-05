@@ -188,7 +188,9 @@ describe("App catalog", () => {
       expect.objectContaining({ signal: expect.any(Object) })
     )
     expect(screen.getByText("照片待补")).toBeInTheDocument()
-    expect(document.querySelector("svg[data-blueprint]")).not.toBeInTheDocument()
+    expect(
+      document.querySelector("svg[data-blueprint]")
+    ).not.toBeInTheDocument()
   })
 
   it("preserves a 64-bit pedal id from the detail URL", async () => {
@@ -203,5 +205,16 @@ describe("App catalog", () => {
       "9223372036854775807",
       expect.objectContaining({ signal: expect.any(Object) })
     )
+  })
+
+  it("renders a not-found page for an unknown route", () => {
+    window.history.replaceState(null, "", "/unknown")
+
+    renderWithQueryClient(<App />)
+
+    expect(
+      screen.getByRole("heading", { name: "页面不存在" })
+    ).toBeInTheDocument()
+    expect(listPedals).not.toHaveBeenCalled()
   })
 })

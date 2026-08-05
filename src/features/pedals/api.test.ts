@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import {
-  getCatalogFilters,
-  getPedal,
-  listPedals,
-} from "./api"
+import { getCatalogFilters, getPedal, listPedals } from "./api"
 import type { Pedal, PedalType, ToneTag } from "./pedals.types"
 
 function jsonResponse(body: unknown, init: ResponseInit = {}) {
@@ -51,7 +47,8 @@ describe("pedals api", () => {
     )
 
     expect(fetcher).toHaveBeenCalledWith(
-      "http://tonebox.test/pedals?type=delay&toneTag=wash&q=ambient+trails&availableOnly=true"
+      "http://tonebox.test/pedals?type=delay&toneTag=wash&q=ambient+trails&availableOnly=true",
+      { credentials: "include" }
     )
     expect(pedals).toEqual([pedal])
   })
@@ -86,7 +83,9 @@ describe("pedals api", () => {
       fetcher,
     })
 
-    expect(fetcher).toHaveBeenCalledWith("http://tonebox.test/pedals/1")
+    expect(fetcher).toHaveBeenCalledWith("http://tonebox.test/pedals/1", {
+      credentials: "include",
+    })
     expect(detail).toEqual(pedal)
   })
 
@@ -94,9 +93,7 @@ describe("pedals api", () => {
     const toneTags: ToneTag[] = [
       { id: "1", slug: "warm", name: "Warm", color: "#f59e0b" },
     ]
-    const pedalTypes: PedalType[] = [
-      { id: "2", slug: "delay", name: "Delay" },
-    ]
+    const pedalTypes: PedalType[] = [{ id: "2", slug: "delay", name: "Delay" }]
     const fetcher = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse({ data: toneTags }))
@@ -109,22 +106,26 @@ describe("pedals api", () => {
 
     expect(fetcher).toHaveBeenNthCalledWith(
       1,
-      "http://tonebox.test/tone-tags"
+      "http://tonebox.test/tone-tags",
+      { credentials: "include" }
     )
     expect(fetcher).toHaveBeenNthCalledWith(
       2,
-      "http://tonebox.test/pedal-types"
+      "http://tonebox.test/pedal-types",
+      { credentials: "include" }
     )
     expect(filters).toEqual({ toneTags, pedalTypes })
   })
 
   it("throws a readable error when the server returns an error payload", async () => {
-    const fetcher = vi.fn().mockResolvedValue(
-      jsonResponse(
-        { error: { code: "NOT_FOUND", message: "Not found", details: {} } },
-        { status: 404 }
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(
+          { error: { code: "NOT_FOUND", message: "Not found", details: {} } },
+          { status: 404 }
+        )
       )
-    )
 
     await expect(
       listPedals({}, { baseUrl: "http://tonebox.test", fetcher })
@@ -134,9 +135,9 @@ describe("pedals api", () => {
   it("throws a readable error when the api base url is missing", async () => {
     const fetcher = vi.fn()
 
-    await expect(
-      listPedals({}, { baseUrl: "", fetcher })
-    ).rejects.toThrow("VITE_API_BASE_URL")
+    await expect(listPedals({}, { baseUrl: "", fetcher })).rejects.toThrow(
+      "VITE_API_BASE_URL"
+    )
     expect(fetcher).not.toHaveBeenCalled()
   })
 
