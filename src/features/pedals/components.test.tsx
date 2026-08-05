@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CatalogPage } from "./CatalogPage"
 import { PedalDetailPage } from "./PedalDetailPage"
 import { getCatalogFilters, getPedal, listPedals } from "./api"
+import type { AuthUser } from "@/features/auth/auth.types"
 import type { Pedal } from "./pedals.types"
 
 vi.mock("./api", () => ({
@@ -84,6 +85,20 @@ const bossBd2: Pedal = {
     mediaPosition: "center",
   },
   type: { id: "1", slug: "drive", name: "Drive" },
+}
+
+const customer: AuthUser = {
+  id: "2",
+  username: "neo",
+  role: "customer",
+  displayName: "Neo",
+}
+
+const admin: AuthUser = {
+  id: "1",
+  username: "ydp",
+  role: "admin",
+  displayName: "YDP",
 }
 
 function renderWithQueryClient(ui: React.ReactElement) {
@@ -566,6 +581,32 @@ describe("pedal feature components", () => {
       expect.objectContaining({ signal: expect.any(Object) })
     )
     expect(screen.getByText("暂无库存")).toBeInTheDocument()
+  })
+
+  it("shows role-appropriate rental actions on pedal detail", async () => {
+    const { unmount } = renderWithQueryClient(
+      <PedalDetailPage currentUser={null} id="1" onNavigate={vi.fn()} />
+    )
+
+    expect(
+      await screen.findByRole("link", { name: "登录后申请租赁" })
+    ).toBeInTheDocument()
+    unmount()
+
+    renderWithQueryClient(
+      <PedalDetailPage currentUser={admin} id="1" onNavigate={vi.fn()} />
+    )
+    expect(
+      await screen.findByText("运营账号不能创建租赁申请。")
+    ).toBeInTheDocument()
+    cleanup()
+
+    renderWithQueryClient(
+      <PedalDetailPage currentUser={customer} id="1" onNavigate={vi.fn()} />
+    )
+    expect(
+      await screen.findByRole("button", { name: "提交租赁申请" })
+    ).toBeInTheDocument()
   })
 
   it("reloads pedals when a catalog type filter changes", async () => {

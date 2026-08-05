@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query"
 import { ArrowLeft } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
+import type { AuthUser } from "@/features/auth/auth.types"
+import { RentalRequestForm } from "@/features/orders/RentalRequestForm"
 import { useI18n } from "@/i18n/useI18n"
 import { cn } from "@/lib/utils"
 import { preserveLocale, shouldHandleClientNavigation } from "@/lib/navigation"
@@ -13,11 +15,15 @@ import { pedalDetailQueryOptions } from "./queries"
 
 export function PedalDetailPage({
   accountNavigation,
+  currentUser,
   id,
+  isAuthLoading = false,
   onNavigate,
 }: {
   accountNavigation?: React.ReactNode
+  currentUser?: AuthUser | null
   id: string
+  isAuthLoading?: boolean
   onNavigate: (path: string) => void
 }) {
   const { locale, t } = useI18n()
@@ -151,6 +157,46 @@ export function PedalDetailPage({
                   </dd>
                 </div>
               </dl>
+              {isAuthLoading ? (
+                <div
+                  className="h-28 animate-pulse border border-border bg-muted motion-reduce:animate-none"
+                  role="status"
+                >
+                  <span className="sr-only">{t("orders.authLoading")}</span>
+                </div>
+              ) : pedalQuery.data.stockCount <= 0 ? (
+                <p className="border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
+                  {t("orders.outOfStockRequest")}
+                </p>
+              ) : currentUser?.role === "customer" ? (
+                <RentalRequestForm
+                  onNavigate={onNavigate}
+                  pedal={pedalQuery.data}
+                />
+              ) : currentUser?.role === "admin" ? (
+                <p className="border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
+                  {t("orders.adminCannotRequest")}
+                </p>
+              ) : (
+                <a
+                  className={cn(buttonVariants(), "h-11 w-full")}
+                  href={`/login?${new URLSearchParams({
+                    returnTo: `${window.location.pathname}${window.location.search}`,
+                  })}`}
+                  onClick={(event) => {
+                    if (!shouldHandleClientNavigation(event)) {
+                      return
+                    }
+
+                    event.preventDefault()
+                    onNavigate(
+                      event.currentTarget.getAttribute("href") ?? "/login"
+                    )
+                  }}
+                >
+                  {t("orders.loginToRequest")}
+                </a>
+              )}
             </section>
           </div>
         )}

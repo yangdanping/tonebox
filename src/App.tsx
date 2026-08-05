@@ -6,6 +6,8 @@ import { AuthNavigation } from "@/features/auth/AuthNavigation"
 import { LoginPage } from "@/features/auth/LoginPage"
 import { currentUserQueryOptions } from "@/features/auth/queries"
 import type { AuthRole, AuthUser } from "@/features/auth/auth.types"
+import { OrderDetailPage } from "@/features/orders/OrderDetailPage"
+import { OrdersPage } from "@/features/orders/OrdersPage"
 import { CatalogPage } from "@/features/pedals/CatalogPage"
 import { PedalDetailPage } from "@/features/pedals/PedalDetailPage"
 import { LocaleProvider } from "@/i18n/LocaleProvider"
@@ -71,7 +73,9 @@ function AppRoutes() {
       page = (
         <PedalDetailPage
           accountNavigation={defaultAccountNavigation}
+          currentUser={currentUserQuery.data ?? null}
           id={route.id}
+          isAuthLoading={currentUserQuery.isPending}
           key={route.id}
           onNavigate={navigate}
         />
@@ -87,9 +91,9 @@ function AppRoutes() {
           onNavigate={navigate}
           role="customer"
         >
-          <RoutePlaceholder
+          <OrdersPage
             accountNavigation={defaultAccountNavigation}
-            title={t("routes.orders")}
+            onNavigate={navigate}
           />
         </ProtectedRoute>
       )
@@ -100,9 +104,10 @@ function AppRoutes() {
           currentUserQuery={currentUserQuery}
           onNavigate={navigate}
         >
-          <RoutePlaceholder
+          <OrderDetailPage
             accountNavigation={defaultAccountNavigation}
-            title={t("routes.orderDetail")}
+            id={route.id}
+            onNavigate={navigate}
           />
         </ProtectedRoute>
       )
