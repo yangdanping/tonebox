@@ -6,6 +6,7 @@ import { AuthNavigation } from "@/features/auth/AuthNavigation"
 import { LoginPage } from "@/features/auth/LoginPage"
 import { currentUserQueryOptions } from "@/features/auth/queries"
 import type { AuthRole, AuthUser } from "@/features/auth/auth.types"
+import { AdminOrdersPage } from "@/features/orders/AdminOrdersPage"
 import { OrderDetailPage } from "@/features/orders/OrderDetailPage"
 import { OrdersPage } from "@/features/orders/OrdersPage"
 import { CatalogPage } from "@/features/pedals/CatalogPage"
@@ -119,9 +120,9 @@ function AppRoutes() {
           onNavigate={navigate}
           role="admin"
         >
-          <RoutePlaceholder
+          <AdminOrdersPage
             accountNavigation={defaultAccountNavigation}
-            title={t("routes.adminOrders")}
+            onNavigate={navigate}
           />
         </ProtectedRoute>
       )

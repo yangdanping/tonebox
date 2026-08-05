@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { App } from "./App"
 import { getCurrentUser } from "./features/auth/api"
 import type { AuthUser } from "./features/auth/auth.types"
+import { listAdminOrders } from "./features/orders/api"
 import { getCatalogFilters, getPedal, listPedals } from "./features/pedals/api"
 import type { Pedal } from "./features/pedals/pedals.types"
 
@@ -26,6 +27,14 @@ vi.mock("./features/auth/api", () => ({
   getCurrentUser: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
+}))
+
+vi.mock("./features/orders/api", () => ({
+  createOrder: vi.fn(),
+  getOrder: vi.fn(),
+  listAdminOrders: vi.fn(),
+  listOrders: vi.fn(),
+  transitionOrder: vi.fn(),
 }))
 
 const admin: AuthUser = {
@@ -107,6 +116,7 @@ describe("App catalog", () => {
     vi.mocked(getPedal).mockResolvedValue(dispatchMaster)
     vi.mocked(listPedals).mockResolvedValue([dispatchMaster])
     vi.mocked(getCurrentUser).mockResolvedValue(null)
+    vi.mocked(listAdminOrders).mockResolvedValue([])
     window.history.replaceState(null, "", "/")
   })
 

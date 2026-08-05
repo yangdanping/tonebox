@@ -7,6 +7,11 @@ export type OrderStatus =
   | "returned"
   | "cancelled"
 
+export type PendingOrderDecision = Extract<
+  OrderStatus,
+  "confirmed" | "cancelled"
+>
+
 export type CreateOrderInput = {
   pedalId: string
   rentalStartDate: string

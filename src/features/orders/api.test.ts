@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { createOrder, getOrder, listOrders } from "./api"
+import {
+  createOrder,
+  getOrder,
+  listAdminOrders,
+  listOrders,
+  transitionOrder,
+} from "./api"
 import type { CreateOrderInput, OrderDetail } from "./orders.types"
 
 const input: CreateOrderInput = {
@@ -57,6 +63,43 @@ describe("orders api", () => {
       2,
       "http://tonebox.test/orders/10",
       { credentials: "include" }
+    )
+  })
+
+  it("lists the admin queue and submits a pending-order decision", async () => {
+    const confirmed = { ...order, status: "confirmed" } as OrderDetail
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ data: [order] }))
+      .mockResolvedValueOnce(jsonResponse({ data: confirmed }))
+
+    await expect(
+      listAdminOrders("pending", {
+        baseUrl: "http://tonebox.test",
+        fetcher,
+      })
+    ).resolves.toEqual([order])
+    await expect(
+      transitionOrder("10", "confirmed", {
+        baseUrl: "http://tonebox.test",
+        fetcher,
+      })
+    ).resolves.toEqual(confirmed)
+
+    expect(fetcher).toHaveBeenNthCalledWith(
+      1,
+      "http://tonebox.test/admin/orders?status=pending",
+      { credentials: "include" }
+    )
+    expect(fetcher).toHaveBeenNthCalledWith(
+      2,
+      "http://tonebox.test/admin/orders/10/status",
+      {
+        body: JSON.stringify({ status: "confirmed" }),
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        method: "PATCH",
+      }
     )
   })
 })

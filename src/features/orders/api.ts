@@ -1,6 +1,11 @@
 import { requestData, type ApiOptions } from "@/api/http"
 
-import type { CreateOrderInput, OrderDetail } from "./orders.types"
+import type {
+  CreateOrderInput,
+  OrderDetail,
+  OrderStatus,
+  PendingOrderDecision,
+} from "./orders.types"
 
 export function createOrder(input: CreateOrderInput, options: ApiOptions = {}) {
   return requestData<OrderDetail>("/orders", {
@@ -16,4 +21,25 @@ export function listOrders(options: ApiOptions = {}) {
 
 export function getOrder(id: string, options: ApiOptions = {}) {
   return requestData<OrderDetail>(`/orders/${id}`, options)
+}
+
+export function listAdminOrders(
+  status: OrderStatus = "pending",
+  options: ApiOptions = {}
+) {
+  const query = new URLSearchParams({ status })
+
+  return requestData<OrderDetail[]>(`/admin/orders?${query}`, options)
+}
+
+export function transitionOrder(
+  id: string,
+  status: PendingOrderDecision,
+  options: ApiOptions = {}
+) {
+  return requestData<OrderDetail>(`/admin/orders/${id}/status`, {
+    ...options,
+    json: { status },
+    method: "PATCH",
+  })
 }
