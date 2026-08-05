@@ -1,0 +1,143 @@
+# ToneBox 系统架构
+
+> 最近更新：2026-08-05
+
+## 系统边界
+
+ToneBox 由两个同级仓库和一个 PostgreSQL 数据库组成：
+
+```mermaid
+flowchart LR
+  U["浏览器"] --> F["tonebox / React"]
+  F --> Q["TanStack Query + shared HTTP client"]
+  Q --> H["tonebox_server / Hono"]
+  H --> V["Zod + auth middleware"]
+  V --> R["feature repository / transaction"]
+  R --> D[("PostgreSQL")]
+```
+
+- 前端负责页面、轻量客户端路由、表单交互、缓存和本地预览；
+- 后端负责身份、权限、输入校验、价格权威值、状态流转和库存并发；
+- PostgreSQL 保存用户、session hash、目录、订单、订单项和事件。
+
+## 前端结构
+
+```text
+src/
+├── api/http.ts            共享 fetch、credentials、响应 envelope 和 ApiError
+├── app-routes.ts          轻量路径解析，BIGINT ID 保持字符串
+├── features/auth/         登录、当前用户、角色导航
+├── features/pedals/       目录、筛选、详情和可信媒体状态
+├── features/orders/       customer 表单/列表/详情和 admin 队列
+├── i18n/                  中英文翻译
+└── query-client.ts        TanStack Query 全局策略
+```
+
+业务页面不直接拼接 API base URL。领域 `api.ts` 调用 `requestData()`，它统一：
+
+- 要求 `VITE_API_BASE_URL`；
+- 发送 `credentials: "include"`；
+- 在 JSON body 存在时设置 `Content-Type`；
+- 解析 `{ data }`；
+- 把 `{ error: { code, message, details } }` 转成带 HTTP status 的 `ApiError`。
+
+TanStack Query key 按领域分为 `auth`、`pedals`、`orders` 和 `admin-orders`。退出登录时清理身份相关订单缓存，避免角色切换后看到旧数据。
+
+## 后端结构
+
+```text
+src/
+├── app.ts                 Hono 装配、CORS、依赖注入和 route mount
+├── server.ts              环境加载与 Node 端口监听
+├── features/auth/         session token、登录仓储和路由
+├── features/pedals/       catalog schema、route 和 PostgreSQL 查询
+├── features/orders/       日期/金额规则、route 和订单事务
+├── middleware/            auth 与统一错误边界
+├── http/api-response.ts   成功/错误 JSON envelope
+└── db/                    pool、migration、seed 和 SQL migrations
+```
+
+Hono feature route 通过工厂函数接收 repository。catalog 保持最短的 `route -> repository -> PostgreSQL`；订单领域在 repository 事务旁使用独立纯函数计算日期和金额，没有为了层级完整而增加空 service。
+
+`createApp()` 可以注入 mock repository 和固定时间，因此 route 测试不监听端口、不连接数据库；真实 SQL 和并发行为由显式 integration suite 验证。
+
+## API
+
+成功业务响应统一为 `{ "data": ... }`，失败为 `{ "error": { "code", "message", "details" } }`。`/health` 和协议响应不强制使用业务 envelope。
+
+| 范围     | Method | Path                           | 权限                    |
+| -------- | ------ | ------------------------------ | ----------------------- |
+| 健康检查 | GET    | `/health`                      | public                  |
+| 目录     | GET    | `/pedals`                      | public                  |
+| 商品详情 | GET    | `/pedals/:id`                  | public                  |
+| 类型     | GET    | `/pedal-types`                 | public                  |
+| 音色标签 | GET    | `/tone-tags`                   | public                  |
+| 登录     | POST   | `/auth/login`                  | public                  |
+| 当前用户 | GET    | `/auth/me`                     | session                 |
+| 退出     | POST   | `/auth/logout`                 | optional session        |
+| 创建订单 | POST   | `/orders`                      | customer                |
+| 我的订单 | GET    | `/orders`                      | customer                |
+| 订单详情 | GET    | `/orders/:id`                  | owner customer 或 admin |
+| 运营队列 | GET    | `/admin/orders?status=pending` | admin                   |
+| 订单决策 | PATCH  | `/admin/orders/:id/status`     | admin                   |
+
+PostgreSQL `bigint` ID 在 API、URL、前端类型和 query key 中都使用字符串。不要用 `Number(id)`，否则超过 JavaScript 安全整数的值会被静默改写。
+
+## Session 与权限
+
+1. 登录用 `bcryptjs` 验证密码；
+2. 服务端生成随机 session token；
+3. 浏览器只收到 `HttpOnly`、`SameSite=Lax` cookie；production 才启用 `Secure`；
+4. 数据库只保存 token 的 SHA-256 hash 和过期时间；
+5. `requireUser` 恢复安全用户对象，`requireRole` 执行 customer/admin 边界；
+6. 退出删除 hash 对应的 session，操作保持幂等。
+
+浏览器 CORS 使用显式 `CORS_ORIGIN` allowlist并允许 credentials，不使用任意来源通配。开发时前端 origin 必须与后端配置完全一致。
+
+## 订单与金额
+
+customer 一次只申请一个型号、数量 1。服务端不信任前端预览，而是读取 pedal 当前日租和押金，生成不可变快照：
+
+```text
+rentalDays = endDate - startDate + 1
+subtotal = dailyRateSnapshot × rentalDays
+totalDue = subtotal + depositSnapshot
+```
+
+前后端纯函数使用整数分，数据库使用 `numeric(10, 2)`。订单、订单项和 `order_created` 事件在一个事务中写入。
+
+customer 查询始终按 `user_id` 限定；越权订单和不存在订单都返回 404，避免泄露其他用户订单是否存在。
+
+## 库存确认
+
+`pending` 表示客户意向，不预占库存。admin 确认时：
+
+1. 锁定目标订单并验证仍为 `pending`；
+2. 锁定对应 pedal 行，使同型号确认串行化；
+3. 统计 `confirmed`、`packing`、`shipped`、`delivered` 中日期闭区间重叠的数量；
+4. 库存足够时更新为 `confirmed` 并写入事件；
+5. 库存不足时回滚并返回 `409 INSUFFICIENT_AVAILABILITY`；
+6. 取消只允许从 `pending` 进入 `cancelled`，状态和事件仍在同一事务提交。
+
+该策略保护的是型号总库存，不是序列号级单件库存。未来增加单件器材表时，需要重新设计锁顺序和分配记录。
+
+## 媒体契约
+
+- `inventory_photo`：实际出租单元；
+- `reference_photo`：同型号参考图，必须包含作者、许可证和来源；
+- `pending`：没有可信图片，不保留图片 URL。
+
+数据库约束保护媒体字段组合。前端不再生成虚构的旋钮、接口或机身作为商品图。具体授权记录见[产品媒体授权清单](product-media-attribution.md)。
+
+## 验证分层
+
+| 层级                   | 保护内容                                       |
+| ---------------------- | ---------------------------------------------- |
+| 纯函数测试             | 日期、金额、路由解析、session hash、媒体配置   |
+| 组件测试               | 表单、状态、错误恢复、角色界面                 |
+| Hono route 测试        | schema、权限、HTTP status、repository contract |
+| PostgreSQL integration | SQL 映射、原子创建、所有权、并发库存           |
+| 生产构建与审计         | TypeScript、Vite、依赖与配置                   |
+| 浏览器验收             | 真实 API、session、页面导航和可见时间线        |
+
+当前事实与验证日期见[项目状态](project-status.md)，设计原因见[关键决策](decisions.md)。

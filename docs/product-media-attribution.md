@@ -14,7 +14,7 @@ ToneBox 目录中的下列图片是“型号参考图”，用于帮助识别效
 ## Electro-Harmonix Big Muff Pi
 
 - 本地文件：`public/images/pedals/electro-harmonix-big-muff-pi.jpg`
-- Wikimedia Commons 文件：[Electro Harmonix Big Muff (cropped).jpg](https://commons.wikimedia.org/wiki/File:Electro_Harmonix_Big_Muff_(cropped).jpg)
+- Wikimedia Commons 文件：[Electro Harmonix Big Muff (cropped).jpg](<https://commons.wikimedia.org/wiki/File:Electro_Harmonix_Big_Muff_(cropped).jpg>)
 - 作者：Skimel
 - 许可证：[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 - 本地版本：Wikimedia Commons 提供的 1920 像素 JPEG 缩略版本，未做额外修改

@@ -1,21 +1,72 @@
-# React + TypeScript + Vite + shadcn/ui
+# ToneBox
 
-This is a template for a new Vite project with React, TypeScript, and shadcn/ui.
+ToneBox 是一个吉他效果器租赁原型。它由 React 前端和 Hono + PostgreSQL 后端组成，当前重点不是模拟音色或支付，而是用可信的商品信息跑通客户申请与运营确认的最小租赁闭环。
 
-## Adding components
+## 当前里程碑
 
-To add components to your app, run the following command:
+当前已经可以：
+
+- 浏览、搜索和筛选可租效果器；
+- 区分实物图、型号参考图和照片待补；
+- 使用服务端 session 登录 customer 或 admin 角色；
+- 由 customer 提交单效果器租赁申请并查看订单时间线；
+- 由 admin 确认或取消待处理申请；
+- 在确认事务中按重叠日期重新检查库存，避免并发超租。
+
+支付、物流轨迹、单件序列号库存和生产部署不在当前里程碑中。准确状态见[项目状态](docs/project-status.md)。
+
+## 快速启动
+
+前置条件：Node.js、pnpm、PostgreSQL，以及与本仓库同级的 `tonebox_server` 后端仓库。
+
+先启动后端：
 
 ```bash
-npx shadcn@latest add button
+cd ../tonebox_server
+pnpm install
+pnpm db:migrate
+pnpm dev
 ```
 
-This will place the ui components in the `src/components` directory.
+后端从被 Git 忽略的 `.env.development` 读取配置。首次需要种子账号时，再配置 `NODE_ENV=development` 和 `SEED_USER_PASSWORD` 后运行 `pnpm db:seed`；不要把真实环境文件提交到仓库。
 
-## Using components
+再启动前端：
 
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button"
+```bash
+pnpm install
+VITE_API_BASE_URL=http://127.0.0.1:3001 pnpm dev
 ```
+
+如果端口或主机名不同，前端的 `VITE_API_BASE_URL` 和后端的 `CORS_ORIGIN` 必须使用实际地址。
+
+## 两个仓库
+
+```text
+tonebox/         React 19、TanStack Query、Vite、Tailwind CSS
+tonebox_server/  Hono、Zod、PostgreSQL、session 与订单事务
+```
+
+跨仓库的产品状态、架构、决策和 Agent 案例统一放在本仓库；后端仓库的 README 保持独立启动所需的最小信息。
+
+## 文档入口
+
+- [项目状态](docs/project-status.md)：现在能做什么、验证到哪里、下一步是什么
+- [系统架构](docs/architecture.md)：前端、API、session、订单和库存数据流
+- [关键决策](docs/decisions.md)：保留与废弃方向背后的原因
+- [双角色租赁 Agent 案例](docs/case-studies/dual-role-rental-agent-workflow.md)：一次完整协作和纠错过程
+- [个人 Agent 协作方法论](docs/agent-collaboration-methodology.md)：可复用流程与面试回答
+- [产品媒体授权清单](docs/product-media-attribution.md)：图片来源、许可证和维护规则
+
+已完成的 review、handoff、spec 和 plan 不再保留在工作树；需要追溯时使用 Git 历史。
+
+## 验证
+
+```bash
+pnpm test
+pnpm lint
+pnpm typecheck
+pnpm build
+pnpm audit --prod
+```
+
+涉及数据库、session 或库存事务时，还应在后端运行 `pnpm test:integration`。
