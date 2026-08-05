@@ -60,6 +60,7 @@ const messages: Record<Locale, Record<string, string>> = {
     "pedalTypes.reverb": "混响",
     "pedalTypes.modulation": "调制",
     "pedalTypes.fuzz": "法兹",
+    "pedalTypes.tuner": "调音",
     "toneTags.warm": "温暖",
     "toneTags.bright": "明亮",
     "toneTags.grainy": "颗粒",
@@ -82,6 +83,10 @@ const messages: Record<Locale, Record<string, string>> = {
       "偏暗的模拟延迟，会藏在节奏声部和短回声线条后面。",
     "pedals.walrus-julia.description":
       "合唱与颤音质感，适合宽阔干净声部和微晃的 indie 动态。",
+    "pedals.walrus-audio-voyager.description":
+      "温暖、低增益的前级过载，适合为干净音色增加厚度与动态。",
+    "pedals.boss-tu-3-chromatic-tuner.description":
+      "带高亮度指针表的缓冲式半音调音器，支持吉他与贝斯调音模式。",
   },
   "en-US": {
     "a11y.skipToContent": "Skip to main content",

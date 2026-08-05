@@ -81,11 +81,11 @@ function FilterButton({
     <Button
       aria-pressed={active}
       className={cn(
-        "min-h-11 rounded-full px-4",
+        "min-h-11 rounded-md px-4",
         pedalType && "hover:brightness-110",
         active &&
           !pedalType &&
-          "border-foreground bg-foreground text-background hover:bg-foreground/90"
+          "border-foreground bg-foreground text-background hover:bg-foreground/90 dark:border-foreground dark:bg-foreground dark:text-background dark:hover:bg-foreground/90"
       )}
       onClick={onClick}
       style={pedalType ? getPedalTypeColorStyle(pedalType, active) : undefined}
@@ -348,7 +348,7 @@ export function CatalogPage({
             </section>
           ) : null}
 
-          {isLoading ? (
+          {error ? null : isLoading ? (
             <section
               aria-label={t("catalog.loading")}
               className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3"

@@ -177,10 +177,7 @@ describe("pedal feature components", () => {
     const groups = screen.getByTestId("catalog-filter-groups")
 
     expect(trigger).toHaveAttribute("aria-expanded", "false")
-    expect(trigger).toHaveAttribute(
-      "aria-controls",
-      "catalog-filter-groups"
-    )
+    expect(trigger).toHaveAttribute("aria-controls", "catalog-filter-groups")
     expect(within(trigger).getByText("2")).toBeInTheDocument()
     expect(groups).toHaveClass("hidden", "lg:grid")
 
@@ -258,8 +255,7 @@ describe("pedal feature components", () => {
       "fill-black/55"
     )
     expect(
-      banner.compareDocumentPosition(search) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+      banner.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy()
   })
 
@@ -280,6 +276,39 @@ describe("pedal feature components", () => {
     ).not.toBeInTheDocument()
     expect(
       within(card as HTMLElement).queryByText("铺底")
+    ).not.toBeInTheDocument()
+  })
+
+  it("uses compact filter corners and keeps active all-options legible in dark mode", async () => {
+    renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
+
+    await screen.findByRole("link", { name: "Dispatch Master" })
+
+    for (const name of ["全部类型", "全部音色"]) {
+      const button = screen.getByRole("button", { name })
+
+      expect(button).toHaveClass(
+        "rounded-md",
+        "dark:bg-foreground",
+        "dark:text-background",
+        "dark:hover:bg-foreground/90"
+      )
+      expect(button).not.toHaveClass("rounded-full")
+    }
+  })
+
+  it("does not render an empty result state when the catalog request fails", async () => {
+    vi.mocked(listPedals).mockRejectedValue(new Error("catalog offline"))
+
+    renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "catalog offline"
+    )
+    expect(
+      screen.queryByRole("heading", {
+        name: "没有匹配这个声音方向的效果器。",
+      })
     ).not.toBeInTheDocument()
   })
 
@@ -370,7 +399,9 @@ describe("pedal feature components", () => {
     expect(await screen.findByText("照片待补")).toBeInTheDocument()
     expect(screen.getByText("Boss")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "RV-6" })).toBeInTheDocument()
-    expect(document.querySelector("svg[data-blueprint]")).not.toBeInTheDocument()
+    expect(
+      document.querySelector("svg[data-blueprint]")
+    ).not.toBeInTheDocument()
     expect(screen.queryByText("E.LEVEL")).not.toBeInTheDocument()
   })
 
@@ -409,7 +440,9 @@ describe("pedal feature components", () => {
 
     expect(screen.getByText("照片暂不可用")).toBeInTheDocument()
     expect(screen.queryByText("型号参考图")).not.toBeInTheDocument()
-    expect(document.querySelector("svg[data-blueprint]")).not.toBeInTheDocument()
+    expect(
+      document.querySelector("svg[data-blueprint]")
+    ).not.toBeInTheDocument()
   })
 
   it("labels ToneBox inventory photography as the actual rental unit", async () => {
@@ -494,7 +527,9 @@ describe("pedal feature components", () => {
 
     expect(await screen.findByText("照片待补")).toBeInTheDocument()
     expect(screen.queryByText("E.LEVEL")).not.toBeInTheDocument()
-    expect(document.querySelector("svg[data-blueprint]")).not.toBeInTheDocument()
+    expect(
+      document.querySelector("svg[data-blueprint]")
+    ).not.toBeInTheDocument()
   })
 
   it("shows reference-photo credit, license, source, and honest-use note", async () => {
@@ -503,15 +538,11 @@ describe("pedal feature components", () => {
     renderWithQueryClient(<PedalDetailPage id="2" onNavigate={vi.fn()} />)
 
     expect(await screen.findByText("El Grafo")).toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: "CC BY-SA 4.0" })
-    ).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "CC BY-SA 4.0" })).toHaveAttribute(
       "href",
       "https://creativecommons.org/licenses/by-sa/4.0/"
     )
-    expect(
-      screen.getByRole("link", { name: "查看图片来源" })
-    ).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "查看图片来源" })).toHaveAttribute(
       "href",
       "https://commons.wikimedia.org/wiki/File:BOSS_Blues_Driver_BD-2.jpg"
     )
