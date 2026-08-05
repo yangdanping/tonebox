@@ -98,8 +98,10 @@ function FilterButton({
 }
 
 export function CatalogPage({
+  accountNavigation,
   onNavigate,
 }: {
+  accountNavigation?: React.ReactNode
   onNavigate: (path: string) => void
 }) {
   const { t } = useI18n()
@@ -182,12 +184,15 @@ export function CatalogPage({
         <header className="absolute inset-x-0 top-0 z-10 bg-transparent text-white">
           <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
             <ToneBoxBrand appearance="overlay" className="drop-shadow-md" />
-            <div
-              aria-live="polite"
-              className="flex items-center gap-2 text-sm text-white/85 drop-shadow-sm"
-            >
-              <Boxes aria-hidden="true" className="size-4" />
-              <span>{t("catalog.loaded", { count: pedals.length })}</span>
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <div
+                aria-live="polite"
+                className="flex items-center gap-2 text-sm text-white/85 drop-shadow-sm"
+              >
+                <Boxes aria-hidden="true" className="size-4" />
+                <span>{t("catalog.loaded", { count: pedals.length })}</span>
+              </div>
+              {accountNavigation}
             </div>
           </div>
         </header>

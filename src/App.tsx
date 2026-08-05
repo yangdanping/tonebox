@@ -1,6 +1,11 @@
 import * as React from "react"
+import { useQuery, type UseQueryResult } from "@tanstack/react-query"
 
 import { resolveAppRoute } from "@/app-routes"
+import { AuthNavigation } from "@/features/auth/AuthNavigation"
+import { LoginPage } from "@/features/auth/LoginPage"
+import { currentUserQueryOptions } from "@/features/auth/queries"
+import type { AuthRole, AuthUser } from "@/features/auth/auth.types"
 import { CatalogPage } from "@/features/pedals/CatalogPage"
 import { PedalDetailPage } from "@/features/pedals/PedalDetailPage"
 import { LocaleProvider } from "@/i18n/LocaleProvider"
@@ -17,6 +22,7 @@ export function App() {
 function AppRoutes() {
   const { t } = useI18n()
   const [path, setPath] = React.useState(() => window.location.pathname)
+  const currentUserQuery = useQuery(currentUserQueryOptions())
 
   React.useEffect(() => {
     const handlePopState = () => setPath(window.location.pathname)
@@ -34,32 +40,94 @@ function AppRoutes() {
   }, [])
 
   const route = resolveAppRoute(path)
+  const defaultAccountNavigation = (
+    <AuthNavigation
+      isLoading={currentUserQuery.isPending}
+      onNavigate={navigate}
+      user={currentUserQuery.data ?? null}
+    />
+  )
+  const overlayAccountNavigation = (
+    <AuthNavigation
+      appearance="overlay"
+      isLoading={currentUserQuery.isPending}
+      onNavigate={navigate}
+      user={currentUserQuery.data ?? null}
+    />
+  )
 
   let page: React.ReactNode
 
   switch (route.name) {
     case "catalog":
-      page = <CatalogPage onNavigate={navigate} />
+      page = (
+        <CatalogPage
+          accountNavigation={overlayAccountNavigation}
+          onNavigate={navigate}
+        />
+      )
       break
     case "pedal-detail":
       page = (
-        <PedalDetailPage id={route.id} key={route.id} onNavigate={navigate} />
+        <PedalDetailPage
+          accountNavigation={defaultAccountNavigation}
+          id={route.id}
+          key={route.id}
+          onNavigate={navigate}
+        />
       )
       break
     case "login":
-      page = <RoutePlaceholder title={t("routes.login")} />
+      page = <LoginPage onNavigate={navigate} />
       break
     case "orders":
-      page = <RoutePlaceholder title={t("routes.orders")} />
+      page = (
+        <ProtectedRoute
+          currentUserQuery={currentUserQuery}
+          onNavigate={navigate}
+          role="customer"
+        >
+          <RoutePlaceholder
+            accountNavigation={defaultAccountNavigation}
+            title={t("routes.orders")}
+          />
+        </ProtectedRoute>
+      )
       break
     case "order-detail":
-      page = <RoutePlaceholder title={t("routes.orderDetail")} />
+      page = (
+        <ProtectedRoute
+          currentUserQuery={currentUserQuery}
+          onNavigate={navigate}
+        >
+          <RoutePlaceholder
+            accountNavigation={defaultAccountNavigation}
+            title={t("routes.orderDetail")}
+          />
+        </ProtectedRoute>
+      )
       break
     case "admin-orders":
-      page = <RoutePlaceholder title={t("routes.adminOrders")} />
+      page = (
+        <ProtectedRoute
+          currentUserQuery={currentUserQuery}
+          onNavigate={navigate}
+          role="admin"
+        >
+          <RoutePlaceholder
+            accountNavigation={defaultAccountNavigation}
+            title={t("routes.adminOrders")}
+          />
+        </ProtectedRoute>
+      )
       break
     case "not-found":
-      page = <RoutePlaceholder title={t("routes.notFound")} />
+      page = (
+        <RoutePlaceholder
+          accountNavigation={defaultAccountNavigation}
+          title={t("routes.notFound")}
+        />
+      )
       break
   }
 
@@ -76,13 +144,60 @@ function AppRoutes() {
   )
 }
 
-function RoutePlaceholder({ title }: { title: string }) {
+function ProtectedRoute({
+  children,
+  currentUserQuery,
+  onNavigate,
+  role,
+}: {
+  children: React.ReactNode
+  currentUserQuery: UseQueryResult<AuthUser | null>
+  onNavigate: (path: string) => void
+  role?: AuthRole
+}) {
+  const { t } = useI18n()
+  const user = currentUserQuery.data ?? null
+  const shouldRedirect = currentUserQuery.isSuccess && user === null
+
+  React.useEffect(() => {
+    if (!shouldRedirect) {
+      return
+    }
+
+    const returnTo = `${window.location.pathname}${window.location.search}`
+    onNavigate(`/login?${new URLSearchParams({ returnTo })}`)
+  }, [onNavigate, shouldRedirect])
+
+  if (currentUserQuery.isPending || shouldRedirect) {
+    return <RoutePlaceholder title={t("auth.checkingSession")} />
+  }
+
+  if (currentUserQuery.isError) {
+    return <RoutePlaceholder title={t("auth.sessionFailed")} />
+  }
+
+  if (role && user?.role !== role) {
+    return <RoutePlaceholder title={t("auth.forbidden")} />
+  }
+
+  return children
+}
+
+function RoutePlaceholder({
+  accountNavigation,
+  title,
+}: {
+  accountNavigation?: React.ReactNode
+  title: string
+}) {
   return (
-    <main
-      className="grid min-h-svh place-items-center bg-background px-4 text-foreground"
-      id="main-content"
-    >
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+    <main className="min-h-svh bg-background text-foreground" id="main-content">
+      <div className="mx-auto flex max-w-6xl items-center justify-end px-4 py-4 sm:px-6 lg:px-8">
+        {accountNavigation}
+      </div>
+      <div className="grid min-h-[70svh] place-items-center px-4">
+        <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+      </div>
     </main>
   )
 }

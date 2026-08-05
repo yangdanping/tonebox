@@ -12,9 +12,11 @@ import { PedalMedia } from "./PedalMedia"
 import { pedalDetailQueryOptions } from "./queries"
 
 export function PedalDetailPage({
+  accountNavigation,
   id,
   onNavigate,
 }: {
+  accountNavigation?: React.ReactNode
   id: string
   onNavigate: (path: string) => void
 }) {
@@ -29,21 +31,24 @@ export function PedalDetailPage({
   return (
     <main className="min-h-svh bg-background text-foreground" id="main-content">
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-5 sm:px-6 lg:px-8">
-        <a
-          className={cn(buttonVariants({ variant: "ghost" }), "w-fit")}
-          href={catalogPath}
-          onClick={(event) => {
-            if (!shouldHandleClientNavigation(event)) {
-              return
-            }
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <a
+            className={cn(buttonVariants({ variant: "ghost" }), "w-fit")}
+            href={catalogPath}
+            onClick={(event) => {
+              if (!shouldHandleClientNavigation(event)) {
+                return
+              }
 
-            event.preventDefault()
-            onNavigate(catalogPath)
-          }}
-        >
-          <ArrowLeft aria-hidden="true" />
-          {t("detail.back")}
-        </a>
+              event.preventDefault()
+              onNavigate(catalogPath)
+            }}
+          >
+            <ArrowLeft aria-hidden="true" />
+            {t("detail.back")}
+          </a>
+          {accountNavigation}
+        </div>
 
         {pedalQuery.isPending ? (
           <section
