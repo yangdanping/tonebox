@@ -1,10 +1,10 @@
 import { requestData, type ApiOptions } from "@/api/http"
 
 import type {
+  AdminOrderTransition,
   CreateOrderInput,
   OrderDetail,
   OrderStatus,
-  PendingOrderDecision,
 } from "./orders.types"
 
 export function createOrder(input: CreateOrderInput, options: ApiOptions = {}) {
@@ -34,7 +34,7 @@ export function listAdminOrders(
 
 export function transitionOrder(
   id: string,
-  status: PendingOrderDecision,
+  status: AdminOrderTransition,
   options: ApiOptions = {}
 ) {
   return requestData<OrderDetail>(`/admin/orders/${id}/status`, {

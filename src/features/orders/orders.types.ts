@@ -7,10 +7,7 @@ export type OrderStatus =
   | "returned"
   | "cancelled"
 
-export type PendingOrderDecision = Extract<
-  OrderStatus,
-  "confirmed" | "cancelled"
->
+export type AdminOrderTransition = Exclude<OrderStatus, "pending">
 
 export type CreateOrderInput = {
   pedalId: string

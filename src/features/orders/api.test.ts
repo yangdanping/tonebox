@@ -66,12 +66,12 @@ describe("orders api", () => {
     )
   })
 
-  it("lists the admin queue and submits a pending-order decision", async () => {
-    const confirmed = { ...order, status: "confirmed" } as OrderDetail
+  it("lists an admin queue and submits a fulfillment transition", async () => {
+    const packing = { ...order, status: "packing" } as OrderDetail
     const fetcher = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse({ data: [order] }))
-      .mockResolvedValueOnce(jsonResponse({ data: confirmed }))
+      .mockResolvedValueOnce(jsonResponse({ data: packing }))
 
     await expect(
       listAdminOrders("pending", {
@@ -80,11 +80,11 @@ describe("orders api", () => {
       })
     ).resolves.toEqual([order])
     await expect(
-      transitionOrder("10", "confirmed", {
+      transitionOrder("10", "packing", {
         baseUrl: "http://tonebox.test",
         fetcher,
       })
-    ).resolves.toEqual(confirmed)
+    ).resolves.toEqual(packing)
 
     expect(fetcher).toHaveBeenNthCalledWith(
       1,
@@ -95,7 +95,7 @@ describe("orders api", () => {
       2,
       "http://tonebox.test/admin/orders/10/status",
       {
-        body: JSON.stringify({ status: "confirmed" }),
+        body: JSON.stringify({ status: "packing" }),
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         method: "PATCH",
