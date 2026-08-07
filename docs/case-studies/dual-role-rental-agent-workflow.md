@@ -1,14 +1,14 @@
 # 双角色租赁闭环：一次 Agent 协作案例
 
 > 项目：ToneBox
-> 阶段日期：2026-08-05
+> 阶段日期：2026-08-05 至 2026-08-07
 > 角色：一名项目所有者 + Codex Agent
 
 ## 案例摘要
 
 项目在完成目录、媒体和视觉迭代后暂停了数日。恢复时，真正的产品断点不是继续美化卡片，而是用户仍无法申请租赁。本阶段把模糊的“继续做项目”收敛为一个可验证目标：customer 提交申请，admin 确认或取消，customer 看到状态变化。
 
-最终交付覆盖真实数据库 session、订单价格快照、角色路由、customer 页面、admin 队列以及重叠日期的并发库存保护。
+最终交付覆盖真实数据库 session、订单价格快照、角色路由、customer 页面、admin 履约队列、完整单向状态机以及重叠日期的并发库存保护。
 
 ## 约束
 
@@ -51,6 +51,14 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 
 验收账号、session 和订单只服务于本轮测试。结束后删除临时数据，并通过查询确认临时用户数量为 0；已有 `neo/ydp` 未修改，Agent 启动的服务也被关闭。
 
+### 8. 在下一轮扩展同一条主线
+
+数日后恢复项目时，没有重开视觉或支付方向，而是沿用 handoff 中已经排好优先级的“订单履约生命周期”。Agent 先把七种状态、合法边、400/409 错误语义、事件 actor 和库存检查边界写成临时设计与计划，再从后端纯状态机和 PostgreSQL 集成测试开始实现。
+
+前端随后增加七种状态队列和只显示合法下一步的操作表，customer 时间线补齐中英文事件。真实浏览器最终走通 `pending -> confirmed -> packing -> shipped -> delivered -> returned`，数据库证明五条履约事件都由 admin 创建，390px 页面没有横向溢出。
+
+阶段结束时，设计和计划的稳定结论被合并进架构、决策、状态和唯一 handoff，完成型原文从工作树删除。这验证了“临时执行材料进入 Git 历史、当前事实只保留一个权威来源”的文档预算方法。
+
 ## 关键提交
 
 ### Frontend
@@ -61,6 +69,9 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 - `29a310b feat(orders): add customer rental workflow`
 - `4ef36c5 feat(orders): add admin decision queue`
 - `2a50e0e docs: record dual-role rental checkpoint`
+- `6df9b0e feat(orders): define admin fulfillment actions`
+- `d853264 feat(orders): manage fulfillment queues`
+- `e8465ef feat(orders): localize fulfillment timeline`
 
 ### Backend
 
@@ -69,12 +80,14 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 - `4487f4d feat(orders): define rental calculation rules`
 - `0401372 feat(orders): add customer rental requests`
 - `1c3b01b feat(orders): add admin availability decisions`
+- `22faee8 feat(orders): define fulfillment state machine`
+- `49f99e4 feat(orders): persist fulfillment transitions`
 
 这些提交保留了设计、实现和验证的先后关系。工作树中的详细阶段文档后来被收敛，原文仍可通过这些提交附近的 Git 历史恢复。
 
 ## 验收证据
 
-阶段结束时：
+初始闭环在 2026-08-05 结束时：
 
 - 前端 20 个测试文件、106 项测试通过；
 - 后端 93 项快速测试通过；
@@ -85,6 +98,14 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 - 临时数据清理完成。
 
 测试数字是 2026-08-05 的阶段证据，不应替代后续重新运行。
+
+履约生命周期在 2026-08-07 结束时：
+
+- 前端 21 个测试文件、123 项测试通过；
+- 后端 108 项快速测试和 12 项真实 PostgreSQL 集成测试通过；
+- 两端类型检查、前端 lint、生产构建与生产依赖审计通过；
+- 浏览器与数据库共同证明六状态主链、事件 actor、客户时间线和 390px 响应式布局；
+- 一次性订单和账号清理后残留为 0。
 
 ## 有效做法
 

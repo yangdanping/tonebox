@@ -1,6 +1,6 @@
 # ToneBox
 
-ToneBox 是一个吉他效果器租赁原型。它由 React 前端和 Hono + PostgreSQL 后端组成，当前重点不是模拟音色或支付，而是用可信的商品信息跑通客户申请与运营确认的最小租赁闭环。
+ToneBox 是一个吉他效果器租赁原型。它由 React 前端和 Hono + PostgreSQL 后端组成，当前重点不是模拟音色或支付，而是用可信的商品信息跑通客户申请、运营履约与客户追踪闭环。
 
 ## 当前里程碑
 
@@ -10,7 +10,7 @@ ToneBox 是一个吉他效果器租赁原型。它由 React 前端和 Hono + Pos
 - 区分实物图、型号参考图和照片待补；
 - 使用服务端 session 登录 customer 或 admin 角色；
 - 由 customer 提交单效果器租赁申请并查看订单时间线；
-- 由 admin 确认或取消待处理申请；
+- 由 admin 按状态查看队列，确认或取消申请，并依次推进备货、发货、送达和归还；
 - 在确认事务中按重叠日期重新检查库存，避免并发超租。
 
 支付、物流轨迹、单件序列号库存和生产部署不在当前里程碑中。准确状态见[项目状态](docs/project-status.md)。
@@ -50,7 +50,7 @@ tonebox_server/  Hono、Zod、PostgreSQL、session 与订单事务
 
 ## 文档入口
 
-- [下一会话交接](HANDOFF.md)：恢复环境、人工冒烟和下一实施里程碑
+- [下一会话交接](HANDOFF.md)：恢复环境、人工冒烟和下一候选里程碑
 - [项目状态](docs/project-status.md)：现在能做什么、验证到哪里、下一步是什么
 - [系统架构](docs/architecture.md)：前端、API、session、订单和库存数据流
 - [关键决策](docs/decisions.md)：保留与废弃方向背后的原因

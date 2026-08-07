@@ -1,6 +1,6 @@
 # ToneBox 系统架构
 
-> 最近更新：2026-08-05
+> 最近更新：2026-08-07
 
 ## 系统边界
 
@@ -28,7 +28,7 @@ src/
 ├── app-routes.ts          轻量路径解析，BIGINT ID 保持字符串
 ├── features/auth/         登录、当前用户、角色导航
 ├── features/pedals/       目录、筛选、详情和可信媒体状态
-├── features/orders/       customer 表单/列表/详情和 admin 队列
+├── features/orders/       customer 表单/列表/详情和 admin 履约队列
 ├── i18n/                  中英文翻译
 └── query-client.ts        TanStack Query 全局策略
 ```
@@ -78,8 +78,8 @@ Hono feature route 通过工厂函数接收 repository。catalog 保持最短的
 | 创建订单 | POST   | `/orders`                      | customer                |
 | 我的订单 | GET    | `/orders`                      | customer                |
 | 订单详情 | GET    | `/orders/:id`                  | owner customer 或 admin |
-| 运营队列 | GET    | `/admin/orders?status=pending` | admin                   |
-| 订单决策 | PATCH  | `/admin/orders/:id/status`     | admin                   |
+| 运营队列 | GET    | `/admin/orders?status=:status` | admin                   |
+| 状态转换 | PATCH  | `/admin/orders/:id/status`     | admin                   |
 
 PostgreSQL `bigint` ID 在 API、URL、前端类型和 query key 中都使用字符串。不要用 `Number(id)`，否则超过 JavaScript 安全整数的值会被静默改写。
 
@@ -108,7 +108,7 @@ totalDue = subtotal + depositSnapshot
 
 customer 查询始终按 `user_id` 限定；越权订单和不存在订单都返回 404，避免泄露其他用户订单是否存在。
 
-## 库存确认
+## 库存确认与履约状态机
 
 `pending` 表示客户意向，不预占库存。admin 确认时：
 
@@ -118,6 +118,20 @@ customer 查询始终按 `user_id` 限定；越权订单和不存在订单都返
 4. 库存足够时更新为 `confirmed` 并写入事件；
 5. 库存不足时回滚并返回 `409 INSUFFICIENT_AVAILABILITY`；
 6. 取消只允许从 `pending` 进入 `cancelled`，状态和事件仍在同一事务提交。
+
+确认后的履约状态严格单向：
+
+```text
+pending ──> confirmed ──> packing ──> shipped ──> delivered ──> returned
+   └──────> cancelled
+```
+
+- `returned` 和 `cancelled` 是终态；不允许跨级、回退或重复转换；
+- body 中不支持的目标状态返回 `400 INVALID_ORDER_TRANSITION`；
+- 目标状态受支持但不适用于数据库当前状态时返回 `409 INVALID_ORDER_TRANSITION`；
+- 只有 `pending -> confirmed` 执行 pedal 行锁和重叠库存检查；后续状态只锁定订单；
+- 每次成功转换都在同一事务中更新订单并插入事件，`created_by_user_id` 记录操作 admin；
+- 前端状态表只决定显示哪些按钮，服务端状态机始终是权威边界。
 
 该策略保护的是型号总库存，不是序列号级单件库存。未来增加单件器材表时，需要重新设计锁顺序和分配记录。
 
