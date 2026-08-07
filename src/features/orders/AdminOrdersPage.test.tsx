@@ -15,7 +15,8 @@ import { LocaleProvider } from "@/i18n/LocaleProvider"
 
 import { AdminOrdersPage } from "./AdminOrdersPage"
 import { listAdminOrders, transitionOrder } from "./api"
-import type { OrderDetail } from "./orders.types"
+import { adminOrderKeys } from "./queries"
+import type { OrderDetail, OrderStatus } from "./orders.types"
 
 vi.mock("./api", () => ({
   listAdminOrders: vi.fn(),
@@ -49,18 +50,22 @@ const order: OrderDetail = {
   events: [],
 }
 
+let currentOrder = order
+
 function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   })
 
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>
         <AdminOrdersPage accountNavigation={null} onNavigate={vi.fn()} />
       </LocaleProvider>
     </QueryClientProvider>
   )
+
+  return { queryClient, ...view }
 }
 
 describe("admin orders page", () => {
@@ -68,15 +73,19 @@ describe("admin orders page", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(listAdminOrders).mockResolvedValue([order])
-    vi.mocked(transitionOrder).mockImplementation(async (_id, status) => ({
-      ...order,
-      status,
-    }))
+    currentOrder = order
+    vi.mocked(listAdminOrders).mockImplementation(async (status) =>
+      currentOrder.status === status ? [currentOrder] : []
+    )
+    vi.mocked(transitionOrder).mockImplementation(async (_id, status) => {
+      currentOrder = { ...currentOrder, status }
+      return currentOrder
+    })
   })
 
   it("shows the pending decision context and confirms an order", async () => {
-    renderPage()
+    const { queryClient } = renderPage()
+    const invalidateQueries = vi.spyOn(queryClient, "invalidateQueries")
 
     expect(
       await screen.findByRole("heading", { name: "订单管理" })
@@ -90,9 +99,63 @@ describe("admin orders page", () => {
     await waitFor(() =>
       expect(transitionOrder).toHaveBeenCalledWith("10", "confirmed")
     )
-    expect(await screen.findByText("订单已确认")).toBeInTheDocument()
+    expect(await screen.findByText("订单已更新为“已确认”")).toBeInTheDocument()
     expect(screen.queryByText("13800138000")).not.toBeInTheDocument()
+    expect(invalidateQueries).toHaveBeenCalledWith({
+      queryKey: adminOrderKeys.all,
+    })
   })
+
+  it.each([
+    ["confirmed", "已确认", "开始备货", "packing"],
+    ["packing", "备货中", "标记已发货", "shipped"],
+    ["shipped", "已寄出", "标记已送达", "delivered"],
+    ["delivered", "已送达", "确认已归还", "returned"],
+  ] as const)(
+    "moves a %s order through its only legal action",
+    async (sourceStatus, filterLabel, actionLabel, targetStatus) => {
+      currentOrder = { ...order, status: sourceStatus }
+      vi.mocked(transitionOrder).mockImplementation(async (_id, status) => {
+        currentOrder = { ...currentOrder, status }
+        return currentOrder
+      })
+      renderPage()
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: filterLabel })
+      )
+      fireEvent.click(
+        await screen.findByRole("button", { name: actionLabel })
+      )
+
+      await waitFor(() =>
+        expect(transitionOrder).toHaveBeenCalledWith("10", targetStatus)
+      )
+      expect(
+        screen.queryByRole("button", { name: "取消申请" })
+      ).not.toBeInTheDocument()
+    }
+  )
+
+  it.each([
+    ["returned", "已归还"],
+    ["cancelled", "已取消"],
+  ] as const)(
+    "shows no further action for a terminal %s order",
+    async (status: OrderStatus, filterLabel) => {
+      currentOrder = { ...order, status }
+      renderPage()
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: filterLabel })
+      )
+
+      expect(
+        await screen.findByText("当前状态无需进一步操作")
+      ).toBeInTheDocument()
+      expect(transitionOrder).not.toHaveBeenCalled()
+    }
+  )
 
   it("keeps the order visible when stock changed before confirmation", async () => {
     vi.mocked(transitionOrder).mockRejectedValue(
@@ -108,6 +171,24 @@ describe("admin orders page", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "该租期的库存刚刚被其他订单占用"
+    )
+    expect(screen.getByText("13800138000")).toBeInTheDocument()
+  })
+
+  it("keeps the order visible when its lifecycle state changed", async () => {
+    vi.mocked(transitionOrder).mockRejectedValue(
+      new ApiError({
+        code: "INVALID_ORDER_TRANSITION",
+        message: "Order changed",
+        status: 409,
+      })
+    )
+    renderPage()
+
+    fireEvent.click(await screen.findByRole("button", { name: "确认租赁" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "订单状态已变化，请刷新后重试"
     )
     expect(screen.getByText("13800138000")).toBeInTheDocument()
   })

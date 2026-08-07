@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { CalendarDays, MapPin, Phone, UserRound } from "lucide-react"
 
@@ -6,9 +7,18 @@ import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/useI18n"
 import { shouldHandleClientNavigation } from "@/lib/navigation"
 
+import {
+  ADMIN_ORDER_STATUSES,
+  getAdminOrderTransitions,
+} from "./admin-order-workflow"
 import { transitionOrder } from "./api"
+import { getOrderStatusLabel } from "./order-copy"
 import { adminOrderKeys, adminOrdersQueryOptions, orderKeys } from "./queries"
-import type { OrderDetail, PendingOrderDecision } from "./orders.types"
+import type {
+  AdminOrderTransition,
+  OrderDetail,
+  OrderStatus,
+} from "./orders.types"
 
 export function AdminOrdersPage({
   accountNavigation,
@@ -19,21 +29,24 @@ export function AdminOrdersPage({
 }) {
   const { locale, t } = useI18n()
   const queryClient = useQueryClient()
-  const ordersQuery = useQuery(adminOrdersQueryOptions("pending"))
-  const decisionMutation = useMutation({
+  const [selectedStatus, setSelectedStatus] = useState<OrderStatus>("pending")
+  const ordersQuery = useQuery(adminOrdersQueryOptions(selectedStatus))
+  const transitionMutation = useMutation({
     mutationFn: ({
       id,
-      status,
+      targetStatus,
     }: {
       id: string
-      status: PendingOrderDecision
-    }) => transitionOrder(id, status),
-    onSuccess: (order) => {
+      sourceStatus: OrderStatus
+      targetStatus: AdminOrderTransition
+    }) => transitionOrder(id, targetStatus),
+    onSuccess: (order, { sourceStatus }) => {
       queryClient.setQueryData(orderKeys.detail(order.id), order)
       queryClient.setQueryData<OrderDetail[]>(
-        adminOrderKeys.list("pending"),
+        adminOrderKeys.list(sourceStatus),
         (current = []) => current.filter((item) => item.id !== order.id)
       )
+      void queryClient.invalidateQueries({ queryKey: adminOrderKeys.all })
     },
   })
   const money = new Intl.NumberFormat(locale, {
@@ -41,22 +54,29 @@ export function AdminOrdersPage({
     currency: "CNY",
   })
   const errorMessage =
-    decisionMutation.error instanceof ApiError &&
-    decisionMutation.error.code === "INSUFFICIENT_AVAILABILITY"
+    transitionMutation.error instanceof ApiError &&
+    transitionMutation.error.code === "INSUFFICIENT_AVAILABILITY"
       ? t("adminOrders.availabilityConflict")
-      : decisionMutation.error instanceof ApiError &&
-          decisionMutation.error.code === "INVALID_ORDER_TRANSITION"
+      : transitionMutation.error instanceof ApiError &&
+          transitionMutation.error.code === "INVALID_ORDER_TRANSITION"
         ? t("adminOrders.transitionConflict")
         : t("adminOrders.decisionFailed")
-  const decide = (id: string, status: PendingOrderDecision) => {
+  const transition = (
+    order: OrderDetail,
+    targetStatus: AdminOrderTransition
+  ) => {
     if (
-      status === "cancelled" &&
+      targetStatus === "cancelled" &&
       !window.confirm(t("adminOrders.cancelPrompt"))
     ) {
       return
     }
 
-    decisionMutation.mutate({ id, status })
+    transitionMutation.mutate({
+      id: order.id,
+      sourceStatus: order.status,
+      targetStatus,
+    })
   }
 
   return (
@@ -80,25 +100,45 @@ export function AdminOrdersPage({
           </div>
           {!ordersQuery.isPending && !ordersQuery.isError ? (
             <p className="text-sm text-muted-foreground">
-              {t("adminOrders.pendingCount", {
+              {t("adminOrders.queueCount", {
                 count: ordersQuery.data.length,
+                status: getOrderStatusLabel(selectedStatus, t),
               })}
             </p>
           ) : null}
         </header>
 
-        {decisionMutation.isSuccess ? (
+        <div
+          aria-label={t("adminOrders.statusFilters")}
+          className="flex flex-wrap gap-2"
+          role="group"
+        >
+          {ADMIN_ORDER_STATUSES.map((status) => (
+            <Button
+              aria-pressed={selectedStatus === status}
+              disabled={transitionMutation.isPending}
+              key={status}
+              onClick={() => setSelectedStatus(status)}
+              type="button"
+              variant={selectedStatus === status ? "secondary" : "outline"}
+            >
+              {getOrderStatusLabel(status, t)}
+            </Button>
+          ))}
+        </div>
+
+        {transitionMutation.isSuccess ? (
           <p
             className="border border-border bg-muted/50 p-3 text-sm"
             role="status"
           >
-            {decisionMutation.data.status === "confirmed"
-              ? t("adminOrders.confirmed")
-              : t("adminOrders.cancelled")}
+            {t("adminOrders.transitioned", {
+              status: getOrderStatusLabel(transitionMutation.data.status, t),
+            })}
           </p>
         ) : null}
 
-        {decisionMutation.isError ? (
+        {transitionMutation.isError ? (
           <p
             className="border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
             role="alert"
@@ -149,14 +189,15 @@ export function AdminOrdersPage({
           </section>
         ) : (
           <section
-            aria-label={t("adminOrders.pendingQueue")}
+            aria-label={t("adminOrders.queue")}
             className="grid gap-5"
           >
             {ordersQuery.data.map((order) => {
               const detailPath = `/orders/${order.id}`
-              const isCurrentDecision =
-                decisionMutation.isPending &&
-                decisionMutation.variables.id === order.id
+              const transitions = getAdminOrderTransitions(order.status)
+              const isCurrentTransition =
+                transitionMutation.isPending &&
+                transitionMutation.variables.id === order.id
 
               return (
                 <article
@@ -182,7 +223,7 @@ export function AdminOrdersPage({
                         </a>
                       </div>
                       <span className="border border-border bg-muted px-2 py-1 text-xs font-medium">
-                        {t("orders.status.pending")}
+                        {getOrderStatusLabel(order.status, t)}
                       </span>
                     </div>
 
@@ -247,29 +288,32 @@ export function AdminOrdersPage({
                   </div>
 
                   <div className="grid content-center gap-3 border-t border-border bg-muted/30 p-5 lg:border-t-0 lg:border-l">
-                    <Button
-                      className="h-11"
-                      disabled={decisionMutation.isPending}
-                      onClick={() => decide(order.id, "confirmed")}
-                      type="button"
-                    >
-                      {isCurrentDecision &&
-                      decisionMutation.variables.status === "confirmed"
-                        ? t("adminOrders.confirming")
-                        : t("adminOrders.confirm")}
-                    </Button>
-                    <Button
-                      className="h-11"
-                      disabled={decisionMutation.isPending}
-                      onClick={() => decide(order.id, "cancelled")}
-                      type="button"
-                      variant="destructive"
-                    >
-                      {isCurrentDecision &&
-                      decisionMutation.variables.status === "cancelled"
-                        ? t("adminOrders.cancelling")
-                        : t("adminOrders.cancel")}
-                    </Button>
+                    {transitions.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        {t("adminOrders.terminal")}
+                      </p>
+                    ) : (
+                      transitions.map((targetStatus) => (
+                        <Button
+                          className="h-11"
+                          disabled={transitionMutation.isPending}
+                          key={targetStatus}
+                          onClick={() => transition(order, targetStatus)}
+                          type="button"
+                          variant={
+                            targetStatus === "cancelled"
+                              ? "destructive"
+                              : "default"
+                          }
+                        >
+                          {isCurrentTransition &&
+                          transitionMutation.variables.targetStatus ===
+                            targetStatus
+                            ? t(`adminOrders.actionPending.${targetStatus}`)
+                            : t(`adminOrders.action.${targetStatus}`)}
+                        </Button>
+                      ))
+                    )}
                   </div>
                 </article>
               )
