@@ -11,7 +11,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/http"
+import { LocaleContext } from "@/i18n/LocaleContext"
 import { LocaleProvider } from "@/i18n/LocaleProvider"
+import { translate, type Locale } from "@/i18n/translation"
 import type { Pedal } from "@/features/pedals/pedals.types"
 
 import { OrderDetailPage } from "./OrderDetailPage"
@@ -84,16 +86,29 @@ const order: OrderDetail = {
   ],
 }
 
-function renderWithClient(ui: React.ReactElement) {
+function renderWithClient(ui: React.ReactElement, locale?: Locale) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   })
+  const localizedUi = locale ? (
+    <LocaleContext.Provider
+      value={{
+        locale,
+        t: (key, params, fallback) =>
+          translate(locale, key, params, fallback),
+      }}
+    >
+      {ui}
+    </LocaleContext.Provider>
+  ) : (
+    <LocaleProvider>{ui}</LocaleProvider>
+  )
 
   return {
     queryClient,
     ...render(
       <QueryClientProvider client={queryClient}>
-        <LocaleProvider>{ui}</LocaleProvider>
+        {localizedUi}
       </QueryClientProvider>
     ),
   }
@@ -222,4 +237,71 @@ describe("customer order components", () => {
     expect(screen.getByText("13800138000")).toBeInTheDocument()
     expect(screen.getByText("租赁申请已提交")).toBeInTheDocument()
   })
+
+  it.each([
+    [
+      "zh-CN",
+      ["订单备货中", "订单已发货", "订单已送达", "订单已归还"],
+    ],
+    [
+      "en-US",
+      [
+        "Order is being packed",
+        "Order shipped",
+        "Order delivered",
+        "Order returned",
+      ],
+    ],
+  ] as const)(
+    "localizes fulfillment timeline events in %s",
+    async (locale, expectedTitles) => {
+      vi.mocked(getOrder).mockResolvedValue({
+        ...order,
+        status: "returned",
+        events: [
+          {
+            id: "2",
+            type: "order_packing",
+            title: "Raw packing title",
+            description: "",
+            createdAt: "2026-08-05T06:00:00.000Z",
+          },
+          {
+            id: "3",
+            type: "order_shipped",
+            title: "Raw shipped title",
+            description: "",
+            createdAt: "2026-08-05T07:00:00.000Z",
+          },
+          {
+            id: "4",
+            type: "order_delivered",
+            title: "Raw delivered title",
+            description: "",
+            createdAt: "2026-08-05T08:00:00.000Z",
+          },
+          {
+            id: "5",
+            type: "order_returned",
+            title: "Raw returned title",
+            description: "",
+            createdAt: "2026-08-05T09:00:00.000Z",
+          },
+        ],
+      })
+
+      renderWithClient(
+        <OrderDetailPage
+          accountNavigation={null}
+          id="10"
+          onNavigate={vi.fn()}
+        />,
+        locale
+      )
+
+      for (const title of expectedTitles) {
+        expect(await screen.findByText(title)).toBeInTheDocument()
+      }
+    }
+  )
 })

@@ -135,6 +135,10 @@ const messages: Record<Locale, Record<string, string>> = {
     "orders.event.order_created": "租赁申请已提交",
     "orders.event.order_confirmed": "租赁申请已确认",
     "orders.event.order_cancelled": "租赁申请已取消",
+    "orders.event.order_packing": "订单备货中",
+    "orders.event.order_shipped": "订单已发货",
+    "orders.event.order_delivered": "订单已送达",
+    "orders.event.order_returned": "订单已归还",
     "adminOrders.eyebrow": "运营工作台",
     "adminOrders.title": "订单管理",
     "adminOrders.description":
@@ -332,6 +336,10 @@ const messages: Record<Locale, Record<string, string>> = {
     "orders.event.order_created": "Rental request submitted",
     "orders.event.order_confirmed": "Rental request confirmed",
     "orders.event.order_cancelled": "Rental request cancelled",
+    "orders.event.order_packing": "Order is being packed",
+    "orders.event.order_shipped": "Order shipped",
+    "orders.event.order_delivered": "Order delivered",
+    "orders.event.order_returned": "Order returned",
     "adminOrders.eyebrow": "Operations workspace",
     "adminOrders.title": "Order management",
     "adminOrders.description":
