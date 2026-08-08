@@ -1,6 +1,6 @@
 # ToneBox 系统架构
 
-> 最近更新：2026-08-07
+> 最近更新：2026-08-08
 
 ## 系统边界
 
@@ -18,7 +18,7 @@ flowchart LR
 
 - 前端负责页面、轻量客户端路由、表单交互、缓存和本地预览；
 - 后端负责身份、权限、输入校验、价格权威值、状态流转和库存并发；
-- PostgreSQL 保存用户、session hash、目录、订单、订单项和事件。
+- PostgreSQL 保存用户、session hash、目录、实际单件、订单、订单项、分配和事件。
 
 ## 前端结构
 
@@ -106,18 +106,24 @@ totalDue = subtotal + depositSnapshot
 
 前后端纯函数使用整数分，数据库使用 `numeric(10, 2)`。订单、订单项和 `order_created` 事件在一个事务中写入。
 
-customer 查询始终按 `user_id` 限定；越权订单和不存在订单都返回 404，避免泄露其他用户订单是否存在。
+customer 查询始终按 `user_id` 限定；越权订单和不存在订单都返回 404，避免泄露其他用户订单是否存在。customer 查询路径不 join 分配表，也不选择或返回资产标签与序列号；admin 队列和详情才包含 `allocatedUnit`。
 
-## 库存确认与履约状态机
+## 单件库存、确认分配与履约状态机
 
-`pending` 表示客户意向，不预占库存。admin 确认时：
+`pedal_units` 是库存数量的唯一权威来源。每个单件属于一个型号，使用大小写不敏感的唯一 `asset_tag`、可选且大小写不敏感的唯一 `serial_number`，状态只有 `available`、`maintenance`、`retired`。目录 `stockCount` 是 API 兼容字段，查询时由 `available` 单件数量派生。
+
+`order_item_allocations` 保留订单项实际使用的单件、分配 admin 和分配时间。当前订单项数量固定为 1，因此 `order_item_id` 唯一；归还后不删除分配历史，但 `returned` 不参与未来租期冲突判断。
+
+`pending` 表示客户意向，不预占单件。admin 确认时，事务使用固定锁顺序：
 
 1. 锁定目标订单并验证仍为 `pending`；
-2. 锁定对应 pedal 行，使同型号确认串行化；
-3. 统计 `confirmed`、`packing`、`shipped`、`delivered` 中日期闭区间重叠的数量；
-4. 库存足够时更新为 `confirmed` 并写入事件；
-5. 库存不足时回滚并返回 `409 INSUFFICIENT_AVAILABILITY`；
-6. 取消只允许从 `pending` 进入 `cancelled`，状态和事件仍在同一事务提交。
+2. 锁定对应 pedal 行，使同型号的候选选择串行化；
+3. 按单件 ID 排序，锁定第一个状态为 `available` 且没有活跃重叠分配的 `pedal_units` 行；
+4. 插入 allocation，再更新为 `confirmed` 并写入事件；
+5. 任一步失败都回滚 allocation、状态和事件，并返回稳定冲突；
+6. 取消只允许从未分配的 `pending` 进入 `cancelled`，状态和事件仍在同一事务提交。
+
+租期使用闭区间 `daterange(..., '[]')`。只有 `confirmed`、`packing`、`shipped`、`delivered` 的分配会阻止同一单件在重叠日期内再次分配；非重叠日期可以复用，`maintenance` 和 `retired` 从候选中排除。
 
 确认后的履约状态严格单向：
 
@@ -129,15 +135,15 @@ pending ──> confirmed ──> packing ──> shipped ──> delivered ─�
 - `returned` 和 `cancelled` 是终态；不允许跨级、回退或重复转换；
 - body 中不支持的目标状态返回 `400 INVALID_ORDER_TRANSITION`；
 - 目标状态受支持但不适用于数据库当前状态时返回 `409 INVALID_ORDER_TRANSITION`；
-- 只有 `pending -> confirmed` 执行 pedal 行锁和重叠库存检查；后续状态只锁定订单；
+- 只有 `pending -> confirmed` 执行 pedal/单件行锁和重叠分配检查；后续状态只锁定订单；
 - 每次成功转换都在同一事务中更新订单并插入事件，`created_by_user_id` 记录操作 admin；
 - 前端状态表只决定显示哪些按钮，服务端状态机始终是权威边界。
 
-该策略保护的是型号总库存，不是序列号级单件库存。未来增加单件器材表时，需要重新设计锁顺序和分配记录。
+004 migration 会在存在活跃已确认订单时拒绝迁移，避免无法推断历史单件；否则按旧 `stock_count` 回填确定性 asset tag，并暂时用触发器同步兼容字段。005 在新后端接管后删除触发器与 `pedals.stock_count`。这是一次分阶段部署协议，不允许长期保留两套库存权威。
 
 ## 媒体契约
 
-- `inventory_photo`：实际出租单元；
+- `inventory_photo`：当前仍是型号级的实际库存代表图，不绑定某一 `pedal_unit`；
 - `reference_photo`：同型号参考图，必须包含作者、许可证和来源；
 - `pending`：没有可信图片，不保留图片 URL。
 
@@ -150,7 +156,7 @@ pending ──> confirmed ──> packing ──> shipped ──> delivered ─�
 | 纯函数测试             | 日期、金额、路由解析、session hash、媒体配置   |
 | 组件测试               | 表单、状态、错误恢复、角色界面                 |
 | Hono route 测试        | schema、权限、HTTP status、repository contract |
-| PostgreSQL integration | SQL 映射、原子创建、所有权、并发库存           |
+| PostgreSQL integration | SQL 映射、迁移、分配原子性、锁顺序、并发与隐私 |
 | 生产构建与审计         | TypeScript、Vite、依赖与配置                   |
 | 浏览器验收             | 真实 API、session、页面导航和可见时间线        |
 

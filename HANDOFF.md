@@ -1,34 +1,61 @@
 # ToneBox 下一会话交接
 
-> 最近更新：2026-08-07
-> 状态：唯一有效 handoff；前后端里程碑结束时都只保留本地 `main`
+> 最近更新：2026-08-08
+> 状态：唯一有效 handoff；“单件库存与订单分配”里程碑已完成
 
-## 下一会话的目标
+## 下一会话的最小目标
 
-先用真实浏览器做一次五分钟人工冒烟，然后为“单件库存与订单分配”写简短设计。当前型号级履约闭环已经完成，下一处产品断点是系统只知道型号总库存，不知道实际出租的是哪一台器材。
+先核对 Git、数据库 migration、运行进程和本文，再为“单件库存运营入口”写简短设计。建议先做 admin 只读单件列表，然后只增加三类必要变更：新增实际单件、补录厂家序列号、在 `available`、`maintenance`、`retired` 间执行受约束的状态转换。
 
-不要直接创建 migration，也不要同时开始支付、承运商、维修工单、复杂仓储或新一轮视觉重构。先审计现有库存和订单表，再确定最小数据模型、迁移策略与事务锁顺序。
+不要同时开始支付、退款、承运商、维修工单、库位、多仓调度、媒体上传或视觉重构。当前分配事务已经成立，下一阶段应补运营入口，不要重做库存权威和订单状态机。
 
 ## 当前基线
 
-ToneBox 已跑通完整双角色租赁履约闭环：
+ToneBox 已跑通单件级双角色租赁履约闭环：
 
-- customer 使用数据库 session 登录、提交单型号租赁申请并查看订单时间线；
-- admin 按七种状态查看队列，只能执行服务端允许的下一步；
+- customer 使用数据库 session 登录、提交单型号数量 1 的申请并查看订单时间线；
+- `pending` 不占库存，admin 确认时才原子分配一个实际单件；
+- `pedal_units` 是库存唯一权威，目录 `stockCount` 由 `available` 单件数量派生；
+- 每个单件有必填唯一 asset tag、可选唯一 serial number，以及 `available`、`maintenance`、`retired` 状态；
+- allocation 独立记录订单项、实际单件、分配 admin 和时间；归还后保留历史；
+- 重叠活跃订单不能分到同一单件，非重叠订单可以复用；
+- admin 队列与详情显示 asset tag/serial number；customer 查询不 join 或返回这些内部字段；
 - 状态主链为 `pending -> confirmed -> packing -> shipped -> delivered -> returned`，另有 `pending -> cancelled`；
-- `returned` 与 `cancelled` 是终态，不允许跨级、回退或重复转换；
-- 每次成功转换在一个 PostgreSQL 事务中更新状态、新增事件并记录操作 admin；
-- 只有确认步骤锁定 pedal 并重新检查日期重叠库存；
-- 同型号库存为 1 时，并发确认两笔重叠订单严格只有一笔成功。
+- 每次成功转换在同一 PostgreSQL 事务中更新状态、新增事件并记录操作 admin。
 
-权威背景按需阅读：
+稳定背景按需阅读：
 
 1. [项目状态](docs/project-status.md)
 2. [系统架构](docs/architecture.md)
 3. [关键决策](docs/decisions.md)
 4. [双角色租赁 Agent 案例](docs/case-studies/dual-role-rental-agent-workflow.md)
 
-已完成的履约设计与实施计划不再常驻工作树，可从前端提交 `87de39e`、`12d7f5e` 附近的 Git 历史恢复。
+本阶段完成型设计与执行计划已经从工作树删除，可从 2026-08-08 的前端 Git 历史恢复。
+
+## 库存与事务边界
+
+确认事务的锁顺序固定为：
+
+1. 订单行；
+2. 型号 `pedals` 行，使同型号选择串行化；
+3. 按 ID 排序的首个合格 `pedal_units` 行。
+
+合格单件必须为 `available`，且没有 `confirmed`、`packing`、`shipped`、`delivered` 订单在闭区间租期内重叠。插入 allocation、更新订单和写事件处于同一事务；失败全部回滚并返回 `INSUFFICIENT_AVAILABILITY`。
+
+`returned` 不再阻止复用，但 allocation 不删除。当前取消只允许未分配的 `pending -> cancelled`。不要在没有新设计和真实 PostgreSQL 并发测试的情况下改变这些语义。
+
+## 数据库迁移
+
+新增 migration：
+
+```text
+004_unit_inventory_and_allocations.sql
+005_remove_legacy_stock_count.sql
+```
+
+004 在存在 `confirmed`、`packing`、`shipped`、`delivered` 订单时主动拒绝，避免伪造历史单件映射；否则按旧数量回填确定性 asset tag，并安装短期兼容触发器。005 在新后端接管后删除兼容触发器、函数和 `pedals.stock_count`。
+
+004/005 是一次发布中的分阶段切换协议，不是长期双写。如果未来环境仍停在 003 且已有活跃订单，必须先设计人工映射，不能删除 guard 或强行迁移。
 
 ## 恢复运行
 
@@ -56,78 +83,16 @@ pnpm install --frozen-lockfile
 VITE_API_BASE_URL=http://127.0.0.1:3001 pnpm dev
 ```
 
-后端从被 Git 忽略的 `.env.development` 读取 `DATABASE_URL`、`HOST`、`PORT`、`CORS_ORIGIN` 等配置。前端 origin 必须出现在 CORS allowlist 中；不要打印或提交实际环境值。
+后端从被 Git 忽略的 `.env.development` 读取 `DATABASE_URL`、`HOST`、`PORT`、`CORS_ORIGIN` 等。前端 API 地址、后端实际监听地址和 CORS origin 必须一致；不要打印或提交环境值。
 
-种子脚本不会覆盖既有账号的密码哈希。若 `.env.development` 中的种子口令无法登录历史数据库，应显式重置开发账号或创建可清理的一次性账号，不要先改 session 代码。
-
-## 先做五分钟人工冒烟
-
-1. 使用 customer 登录；
-2. 在商品详情中通过原生日期选择器提交一笔未来租期申请；
-3. 检查 3 天金额示例：租金 ¥135、押金 ¥600、合计 ¥735；
-4. 退出并使用 admin 登录；
-5. 把同一订单依次推进为确认、备货、发货、送达、归还；
-6. 切回 customer，确认最终状态和六条时间线事件；
-7. 顺手检查 390px 视口与浅色模式；
-8. 删除人工冒烟订单或明确保留原因。
-
-浏览器自动化桥接仍无法向原生 `input[type=date]` 注入值。本轮因此用组件测试覆盖日期表单、真实 HTTP 覆盖订单创建、浏览器覆盖后续完整履约。人工冒烟要补的是原生日期控件和浅色模式，不必重复伪造一套自动化结论。
-
-## 推荐下一里程碑：单件库存与分配
-
-### 先回答的设计问题
-
-- `pedals.stock_count` 是继续保留、迁移为派生值，还是只作为过渡字段；
-- 单件器材使用内部 asset tag、厂家 serial number，还是两者都要；
-- 单件状态最少需要哪些值，例如 `available`、`maintenance`、`retired`；
-- `pending -> confirmed` 时如何原子选择一个在租期内无冲突的单元；
-- 分配记录放在 `order_items` 还是独立 allocation 表；
-- 取消、归还和改期未来如何影响分配，历史订单如何保留实际单元；
-- `inventory_photo` 应归属于型号还是具体单元。
-
-### 最小验收草案
-
-- 数据库能保存同型号的多个真实单元，并有唯一内部标识；
-- admin 确认时在同一事务中分配一个可用单元；
-- 两笔重叠订单不能分到同一单元，非重叠订单可以复用；
-- 订单详情对 admin 显示分配单元，customer 只显示经过筛选的必要信息；
-- 现有目录库存语义有明确迁移路径，不出现两套互相漂移的权威数量；
-- 真实 PostgreSQL 集成测试覆盖并发分配和回滚；
-- 不要求本阶段同时建设维修流程、仓库库位或实物照片上传后台。
-
-### 关键起点
-
-后端：
-
-- `src/db/migrations/001_initial.sql` 与现有增量 migrations；
-- `src/features/pedals/pedals.repo.ts`；
-- `src/features/orders/orders.repo.ts`；
-- `src/features/orders/orders.repo.integration.test.ts`。
-
-前端：
-
-- `src/features/orders/AdminOrdersPage.tsx`；
-- `src/features/orders/OrderDetailPage.tsx`；
-- `src/features/pedals/pedals.types.ts`；
-- `src/features/orders/orders.types.ts`。
-
-## 停止条件
-
-遇到以下情况应暂停并重新定范围：
-
-- 需要修改已经应用的 migration，而不是新增 migration；
-- 型号库存和单件库存要长期同时作为权威值；
-- 分配算法需要回退当前 `pending` 不预占库存原则；
-- 需求扩张到支付、外部物流、维修工单或多仓调度；
-- 要向 customer 暴露不必要的序列号或内部资产信息；
-- 前后端和数据库对“可用单元”无法形成一个权威定义。
+种子脚本不会覆盖既有账号密码哈希，也不会重新激活维护/退役单件或删除额外单件。需要登录时显式重置开发账号或创建可清理的一次性账号。
 
 ## 当前验证基线
 
 前端：
 
 ```bash
-pnpm test       # 21 files / 123 tests
+pnpm test       # 21 files / 125 tests
 pnpm lint
 pnpm typecheck
 pnpm build
@@ -137,16 +102,29 @@ pnpm audit --prod
 后端：
 
 ```bash
-pnpm test              # 108 passed / 12 DB tests skipped by design
-pnpm test:integration  # 2 files / 12 tests against PostgreSQL
+pnpm test              # 109 passed / 17 DB tests skipped by design
+pnpm test:integration  # 2 files / 17 tests against PostgreSQL
 pnpm build
 pnpm audit --prod
 ```
 
-以上命令在 2026-08-07 重新运行并通过，两端生产依赖审计均无已知漏洞。下一会话仍需按实际改动重新验证。
+真实 PostgreSQL 已覆盖迁移结构、派生目录库存、分配 actor、重叠并发、非重叠复用、维护单件排除、事务回滚与客户隐私。迁移 guard 演练证明失败时没有 004 记录或半迁移表。
+
+真实浏览器已覆盖 customer 待确认详情、admin 确认分配、队列/详情单件信息、完整履约链、customer 六事件终态和单件信息不泄露。admin 队列与 customer 详情在 390px 下均无横向溢出。
+
+浏览器桥接仍不能可靠操作原生 `input[type=date]`，因此日期表单由组件测试覆盖，真实订单由同一临时 customer 的 HTTP session 创建，后续路径走浏览器。浅色模式仍缺人工视觉复核；不要把这两个边界描述成完整浏览器覆盖。
+
+## 下一阶段建议验收
+
+- admin 能按型号查看单件、asset tag、serial number 和状态；
+- 新增单件后目录派生库存增加，asset tag/serial 的大小写唯一约束有 API 与数据库测试；
+- 活跃分配中的单件不能被直接送修或退役，规则先设计再实现；
+- customer API 继续不暴露内部单件字段；
+- 所有状态变更有真实 PostgreSQL 集成测试，不只依赖 mock；
+- 一次性数据精确命名并在验收后逐表查询为 0。
 
 ## Git 与本地状态
 
-前后端是两个独立仓库，没有配置 Git remote。阶段结束时若创建临时 `codex/*` 分支，验证后 fast-forward 回 `main` 并删除，使两个仓库重新只剩 `main`。
+前后端是两个独立本地 Git 仓库，没有 remote。里程碑结束时都只保留 `main` 和单一 worktree；若新阶段创建 `codex/*` 分支，验证后 fast-forward 回 `main` 并删除。
 
-前端未跟踪的 `.agents/`、`.superpowers/`、`.vscode/` 属于本地工具配置，不要删除或提交。工作树只保留这一份 `HANDOFF.md`；不要新建第二份 handoff。
+前端未跟踪的 `.agents/`、`.superpowers/`、`.vscode/` 属于本地工具配置，不要删除或提交。工作树只维护根目录这一份 `HANDOFF.md`；不要新建第二份 handoff。

@@ -1,14 +1,14 @@
 # 双角色租赁闭环：一次 Agent 协作案例
 
 > 项目：ToneBox
-> 阶段日期：2026-08-05 至 2026-08-07
+> 阶段日期：2026-08-05 至 2026-08-08
 > 角色：一名项目所有者 + Codex Agent
 
 ## 案例摘要
 
 项目在完成目录、媒体和视觉迭代后暂停了数日。恢复时，真正的产品断点不是继续美化卡片，而是用户仍无法申请租赁。本阶段把模糊的“继续做项目”收敛为一个可验证目标：customer 提交申请，admin 确认或取消，customer 看到状态变化。
 
-最终交付覆盖真实数据库 session、订单价格快照、角色路由、customer 页面、admin 履约队列、完整单向状态机以及重叠日期的并发库存保护。
+最终交付覆盖真实数据库 session、订单价格快照、角色路由、customer 页面、admin 履约队列、完整单向状态机，以及可追踪单件的并发分配与客户隐私边界。
 
 ## 约束
 
@@ -59,6 +59,14 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 
 阶段结束时，设计和计划的稳定结论被合并进架构、决策、状态和唯一 handoff，完成型原文从工作树删除。这验证了“临时执行材料进入 Git 历史、当前事实只保留一个权威来源”的文档预算方法。
 
+### 9. 从型号数量升级为实际单件分配
+
+下一阶段先审计 `stock_count`、订单表、运行进程和真实数据库，没有直接创建 migration。设计把 `pedal_units` 定为唯一库存权威，把内部 asset tag、可选 serial number、最小状态集合、独立 allocation、客户不可见字段和固定锁顺序一次写清。
+
+实现仍从失败测试开始。PostgreSQL 集成测试证明：重叠并发确认只成功一笔、非重叠订单能复用同一单件、维护中单件不参与选择、失败事务不留下分配。迁移 guard 还在隔离旧 schema 上证明有活跃订单时整笔拒绝，没有半迁移对象。
+
+真实浏览器随后显示由两个 `available` 单件派生出的“2 件可租”。admin 确认后在队列和详情看到具体 asset tag 与厂家序列号，并继续走完整履约链；customer 在确认前后和归还后都看不到内部单件信息。数据库同时证明分配 actor、六条事件和未误占的第二台单件。临时订单、事件、分配、session、账号、型号和单件最终逐表清零。
+
 ## 关键提交
 
 ### Frontend
@@ -72,6 +80,7 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 - `6df9b0e feat(orders): define admin fulfillment actions`
 - `d853264 feat(orders): manage fulfillment queues`
 - `e8465ef feat(orders): localize fulfillment timeline`
+- `c57bf43 feat(orders): display allocated units to admins`
 
 ### Backend
 
@@ -82,6 +91,8 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 - `1c3b01b feat(orders): add admin availability decisions`
 - `22faee8 feat(orders): define fulfillment state machine`
 - `49f99e4 feat(orders): persist fulfillment transitions`
+- `e1c5fdf feat(inventory): model physical pedal units`
+- `50aab4d feat(orders): allocate physical units`
 
 这些提交保留了设计、实现和验证的先后关系。工作树中的详细阶段文档后来被收敛，原文仍可通过这些提交附近的 Git 历史恢复。
 
@@ -106,6 +117,14 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 - 两端类型检查、前端 lint、生产构建与生产依赖审计通过；
 - 浏览器与数据库共同证明六状态主链、事件 actor、客户时间线和 390px 响应式布局；
 - 一次性订单和账号清理后残留为 0。
+
+单件库存与分配在 2026-08-08 结束时：
+
+- 前端 21 个测试文件、125 项测试通过；
+- 后端 109 项快速测试和 17 项真实 PostgreSQL 集成测试通过；
+- 真实数据库覆盖单件派生库存、并发分配、非重叠复用、维护状态和回滚；
+- 浏览器与数据库共同证明 admin 单件可见、customer 单件不可见、完整履约链和 390px 无溢出；
+- 迁移 guard 无半迁移残留，所有一次性验收数据逐表查询为 0。
 
 ## 有效做法
 
