@@ -26,3 +26,6 @@ dist-ssr
 *.sw?
 handoff*.md
 !HANDOFF.md
+
+# Local Git worktrees
+.worktrees/
