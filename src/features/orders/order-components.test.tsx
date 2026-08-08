@@ -236,6 +236,27 @@ describe("customer order components", () => {
     expect(screen.getByText("¥735.00")).toBeInTheDocument()
     expect(screen.getByText("13800138000")).toBeInTheDocument()
     expect(screen.getByText("租赁申请已提交")).toBeInTheDocument()
+    expect(screen.queryByText("已分配单件")).not.toBeInTheDocument()
+    expect(screen.queryByText("内部资产标签")).not.toBeInTheDocument()
+  })
+
+  it("renders allocated unit details when the admin API includes them", async () => {
+    vi.mocked(getOrder).mockResolvedValue({
+      ...order,
+      status: "confirmed",
+      allocatedUnit: {
+        assetTag: "TB-P000001-U001",
+        serialNumber: null,
+      },
+    })
+
+    renderWithClient(
+      <OrderDetailPage accountNavigation={null} id="10" onNavigate={vi.fn()} />
+    )
+
+    expect(await screen.findByText("已分配单件")).toBeInTheDocument()
+    expect(screen.getByText("TB-P000001-U001")).toBeInTheDocument()
+    expect(screen.getByText("未录入厂家序列号")).toBeInTheDocument()
   })
 
   it.each([

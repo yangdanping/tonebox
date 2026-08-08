@@ -285,6 +285,33 @@ export function AdminOrdersPage({
                         </span>
                       </p>
                     </div>
+
+                    {order.allocatedUnit ? (
+                      <section className="border-t border-border pt-4">
+                        <h3 className="text-sm font-semibold">
+                          {t("orders.allocatedUnit")}
+                        </h3>
+                        <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                          <div>
+                            <dt className="text-muted-foreground">
+                              {t("orders.assetTag")}
+                            </dt>
+                            <dd className="mt-1 font-medium break-all">
+                              {order.allocatedUnit.assetTag}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted-foreground">
+                              {t("orders.serialNumber")}
+                            </dt>
+                            <dd className="mt-1 font-medium break-all">
+                              {order.allocatedUnit.serialNumber ??
+                                t("orders.serialNotRecorded")}
+                            </dd>
+                          </div>
+                        </dl>
+                      </section>
+                    ) : null}
                   </div>
 
                   <div className="grid content-center gap-3 border-t border-border bg-muted/30 p-5 lg:border-t-0 lg:border-l">

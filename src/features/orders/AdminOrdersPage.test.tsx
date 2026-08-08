@@ -137,6 +137,24 @@ describe("admin orders page", () => {
     }
   )
 
+  it("shows the allocated physical unit in an admin queue", async () => {
+    currentOrder = {
+      ...order,
+      status: "confirmed",
+      allocatedUnit: {
+        assetTag: "TB-P000001-U001",
+        serialNumber: "DM-2026-001",
+      },
+    }
+    renderPage()
+
+    fireEvent.click(await screen.findByRole("button", { name: "已确认" }))
+
+    expect(await screen.findByText("已分配单件")).toBeInTheDocument()
+    expect(screen.getByText("TB-P000001-U001")).toBeInTheDocument()
+    expect(screen.getByText("DM-2026-001")).toBeInTheDocument()
+  })
+
   it.each([
     ["returned", "已归还"],
     ["cancelled", "已取消"],

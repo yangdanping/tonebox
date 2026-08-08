@@ -42,6 +42,10 @@ export type OrderDetail = {
   shippingAddress: string
   createdAt: string
   updatedAt: string
+  allocatedUnit?: {
+    assetTag: string
+    serialNumber: string | null
+  } | null
   item: {
     pedalId: string
     brand: string

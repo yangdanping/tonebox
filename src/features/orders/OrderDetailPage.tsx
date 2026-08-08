@@ -120,6 +120,33 @@ export function OrderDetailPage({
                 ))}
               </dl>
 
+              {orderQuery.data.allocatedUnit ? (
+                <section className="border border-border bg-card p-5 text-card-foreground">
+                  <h2 className="text-lg font-semibold">
+                    {t("orders.allocatedUnit")}
+                  </h2>
+                  <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-muted-foreground">
+                        {t("orders.assetTag")}
+                      </dt>
+                      <dd className="mt-1 font-medium break-all">
+                        {orderQuery.data.allocatedUnit.assetTag}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">
+                        {t("orders.serialNumber")}
+                      </dt>
+                      <dd className="mt-1 font-medium break-all">
+                        {orderQuery.data.allocatedUnit.serialNumber ??
+                          t("orders.serialNotRecorded")}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+              ) : null}
+
               <section>
                 <h2 className="text-lg font-semibold">
                   {t("orders.timeline")}
