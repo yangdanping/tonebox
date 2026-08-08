@@ -53,7 +53,17 @@ ToneBox 已跑通单件级双角色租赁履约闭环：
 005_remove_legacy_stock_count.sql
 ```
 
-004 在存在 `confirmed`、`packing`、`shipped`、`delivered` 订单时主动拒绝，避免伪造历史单件映射；否则按旧数量回填确定性 asset tag，并安装短期兼容触发器。005 在新后端接管后删除兼容触发器、函数和 `pedals.stock_count`。
+004 先取得 `orders` 的 `EXCLUSIVE` 表锁，再在存在 `confirmed`、`packing`、`shipped`、`delivered` 订单时主动拒绝，避免并发窗口与伪造历史单件映射；否则按旧数量回填确定性 asset tag、安装短期兼容触发器，并永久要求活跃订单已有 allocation。这个不变量会阻止仍运行的旧后端在兼容窗口确认订单。
+
+实际分阶段命令为：
+
+```bash
+pnpm db:migrate --to 004_unit_inventory_and_allocations.sql
+# 新后端接管并通过健康/目录检查后
+pnpm db:migrate
+```
+
+第二条命令只应用 005，删除兼容触发器、函数和 `pedals.stock_count`，但保留活跃订单 allocation 不变量。
 
 004/005 是一次发布中的分阶段切换协议，不是长期双写。如果未来环境仍停在 003 且已有活跃订单，必须先设计人工映射，不能删除 guard 或强行迁移。
 
@@ -102,13 +112,13 @@ pnpm audit --prod
 后端：
 
 ```bash
-pnpm test              # 109 passed / 17 DB tests skipped by design
-pnpm test:integration  # 2 files / 17 tests against PostgreSQL
+pnpm test              # 113 passed / 20 DB tests skipped by design
+pnpm test:integration  # 3 files / 20 tests against PostgreSQL
 pnpm build
 pnpm audit --prod
 ```
 
-真实 PostgreSQL 已覆盖迁移结构、派生目录库存、分配 actor、重叠并发、非重叠复用、维护单件排除、事务回滚与客户隐私。迁移 guard 演练证明失败时没有 004 记录或半迁移表。
+真实 PostgreSQL 已覆盖迁移竞态与活跃订单不变量、派生目录库存、分配 actor、重叠并发、闭区间端点、所有活跃状态、归还复用、维护单件排除、事务回滚与客户隐私。`--to 004` 与后续 005 的真实 CLI 演练也已通过。
 
 真实浏览器已覆盖 customer 待确认详情、admin 确认分配、队列/详情单件信息、完整履约链、customer 六事件终态和单件信息不泄露。admin 队列与 customer 详情在 390px 下均无横向溢出。
 

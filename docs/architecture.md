@@ -139,7 +139,7 @@ pending ──> confirmed ──> packing ──> shipped ──> delivered ─�
 - 每次成功转换都在同一事务中更新订单并插入事件，`created_by_user_id` 记录操作 admin；
 - 前端状态表只决定显示哪些按钮，服务端状态机始终是权威边界。
 
-004 migration 会在存在活跃已确认订单时拒绝迁移，避免无法推断历史单件；否则按旧 `stock_count` 回填确定性 asset tag，并暂时用触发器同步兼容字段。005 在新后端接管后删除触发器与 `pedals.stock_count`。这是一次分阶段部署协议，不允许长期保留两套库存权威。
+004 migration 先取得 `orders` 的 `EXCLUSIVE` 表锁，再在存在活跃已确认订单时拒绝迁移，避免并发确认窗口与无法推断的历史单件；否则按旧 `stock_count` 回填确定性 asset tag，并暂时用触发器同步兼容字段。004 还永久要求订单进入活跃状态前已有 allocation，阻止旧后端在兼容窗口写出无分配确认单。runner 的 `--to 004_unit_inventory_and_allocations.sql` 使新后端接管前可以停在兼容 schema；随后 005 删除兼容触发器与 `pedals.stock_count`。这是一次分阶段部署协议，不允许长期保留两套库存权威。
 
 ## 媒体契约
 
