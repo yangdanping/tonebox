@@ -96,7 +96,7 @@ VITE_API_BASE_URL=http://127.0.0.1:3001 pnpm dev
 
 后端从被 Git 忽略的 `.env.development` 读取 `DATABASE_URL`、`HOST`、`PORT`、`CORS_ORIGIN` 等。前端 API 地址、后端实际监听地址和 CORS origin 必须一致；不要打印或提交环境值。
 
-2026-08-08 收尾时保留了用户原有进程：前端在 `127.0.0.1:5173`，API 在 `100.107.181.55:3001`。前端已指向该 API，但后端预检没有允许 `http://127.0.0.1:5173`，所以直接 API/HTML 烟测通过，现有浏览器目录请求仍会被 CORS 阻断。本轮没有覆盖或重启用户进程；下次恢复先把 `CORS_ORIGIN` 加入实际前端 origin，再由项目所有者重启后端。
+2026-08-09 收尾时继续保留用户原有进程：前端在 `127.0.0.1:5173`，API 在 `100.107.181.55:3001`。被 Git 忽略的后端 `.env.development` 已补入该前端 origin，但当前 API 进程是在修改前启动的，实测预检仍没有 allow-origin；本轮没有覆盖或重启用户进程。项目所有者下次重启后端后，新配置与角色登录代码会一起生效。
 
 开发角色登录只在后端 `NODE_ENV=development` 时工作：`customer`/`admin` 分别解析到既有 `neo`/`ydp`，并验证实际数据库角色；非 development 返回 404。它不读取密码，也不隐式创建账号。若提示 `DEV_ACCOUNT_UNAVAILABLE`，先运行 `pnpm db:seed`；生产凭证登录仍可能需要显式重置历史密码。种子脚本不会重新激活维护/退役单件或删除额外库存。
 
