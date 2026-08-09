@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/http"
 
-import { getCurrentUser, login, logout } from "./api"
+import { devLogin, getCurrentUser, login, logout } from "./api"
 import type { AuthUser } from "./auth.types"
 
 const user: AuthUser = {
@@ -81,6 +81,27 @@ describe("auth api", () => {
       headers: { "Content-Type": "application/json" },
       method: "POST",
     })
+  })
+
+  it("posts a development role without sending credentials", async () => {
+    const fetcher = vi.fn().mockResolvedValue(jsonResponse({ data: user }))
+
+    await expect(
+      devLogin(
+        { role: "customer" },
+        { baseUrl: "http://tonebox.test", fetcher }
+      )
+    ).resolves.toEqual(user)
+
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://tonebox.test/auth/dev-login",
+      {
+        body: JSON.stringify({ role: "customer" }),
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        method: "POST",
+      }
+    )
   })
 
   it("posts an idempotent logout request", async () => {

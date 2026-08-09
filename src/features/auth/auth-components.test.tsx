@@ -15,11 +15,12 @@ import { LocaleProvider } from "@/i18n/LocaleProvider"
 
 import { AuthNavigation } from "./AuthNavigation"
 import { LoginPage } from "./LoginPage"
-import { login, logout } from "./api"
+import { devLogin, login, logout } from "./api"
 import { authKeys } from "./queries"
 import type { AuthUser } from "./auth.types"
 
 vi.mock("./api", () => ({
+  devLogin: vi.fn(),
   getCurrentUser: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
@@ -59,16 +60,134 @@ describe("auth components", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(devLogin).mockResolvedValue(customer)
     vi.mocked(login).mockResolvedValue(customer)
     vi.mocked(logout).mockResolvedValue({ ok: true })
     window.history.replaceState(null, "", "/login")
+  })
+
+  it("renders the ASCII login banner without a separate marketing panel", () => {
+    renderWithClient(<LoginPage onNavigate={vi.fn()} />)
+
+    const banner = screen.getByTestId("login-banner")
+    expect(banner).toHaveClass("absolute", "lg:relative")
+    expect(screen.getByTestId("ascii-image-source")).toHaveAttribute(
+      "src",
+      "/images/auth/login-pedal.jpg"
+    )
+    expect(banner.querySelector("figure")).toHaveClass("login-banner-motion")
+    expect(
+      screen.queryByText("继续你的 ToneBox 租赁流程")
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("link", { name: "返回器材库" })
+    ).not.toBeInTheDocument()
+    expect(screen.getAllByRole("heading", { name: "ToneBox" })).toHaveLength(1)
+  })
+
+  it("offers development roles and a guest path instead of credentials", () => {
+    renderWithClient(<LoginPage onNavigate={vi.fn()} />)
+
+    expect(
+      screen.getByRole("button", { name: "以租客身份进入" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "以运营人员身份进入" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("link", { name: "先以游客身份浏览" })
+    ).toHaveAttribute("href", "/")
+    expect(screen.queryByLabelText("用户名")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("密码")).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["customer", "以租客身份进入", customer, "/orders"],
+    ["admin", "以运营人员身份进入", admin, "/admin/orders"],
+  ] as const)(
+    "logs in as %s and navigates to its workspace",
+    async (role, label, user, destination) => {
+      vi.mocked(devLogin).mockResolvedValue(user)
+      const onNavigate = vi.fn()
+      const { queryClient } = renderWithClient(
+        <LoginPage onNavigate={onNavigate} />
+      )
+
+      fireEvent.click(screen.getByRole("button", { name: label }))
+
+      await waitFor(() => expect(onNavigate).toHaveBeenCalledWith(destination))
+      expect(devLogin).toHaveBeenCalledWith({ role })
+      expect(queryClient.getQueryData(authKeys.me())).toEqual(user)
+    }
+  )
+
+  it("returns to the catalog as a guest without logging in", () => {
+    const onNavigate = vi.fn()
+    renderWithClient(<LoginPage onNavigate={onNavigate} />)
+
+    fireEvent.click(screen.getByRole("link", { name: "先以游客身份浏览" }))
+
+    expect(onNavigate).toHaveBeenCalledWith("/")
+    expect(devLogin).not.toHaveBeenCalled()
+  })
+
+  it("preserves modified-click behavior on the guest link", () => {
+    const onNavigate = vi.fn()
+    renderWithClient(<LoginPage onNavigate={onNavigate} />)
+    const guestLink = screen.getByRole("link", {
+      name: "先以游客身份浏览",
+    })
+    guestLink.addEventListener("click", (event) => event.preventDefault(), {
+      capture: true,
+      once: true,
+    })
+
+    fireEvent.click(guestLink, { ctrlKey: true })
+
+    expect(onNavigate).not.toHaveBeenCalled()
+  })
+
+  it("keeps development roles available when a seed account is missing", async () => {
+    vi.mocked(devLogin).mockRejectedValue(
+      new ApiError({
+        code: "DEV_ACCOUNT_UNAVAILABLE",
+        message: "Development account is unavailable. Run pnpm db:seed.",
+        status: 503,
+      })
+    )
+    renderWithClient(<LoginPage onNavigate={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "以租客身份进入" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "开发账号尚未就绪，请先在后端运行 pnpm db:seed。"
+    )
+    expect(
+      screen.getByRole("button", { name: "以租客身份进入" })
+    ).toBeEnabled()
+  })
+
+  it("keeps the credential form in production mode", () => {
+    renderWithClient(
+      <LoginPage isDevelopment={false} onNavigate={vi.fn()} />
+    )
+
+    expect(screen.getByLabelText("用户名")).toBeInTheDocument()
+    expect(screen.getByLabelText("密码")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "登录" })).toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "以租客身份进入" })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("link", { name: "先以游客身份浏览" })
+    ).not.toBeInTheDocument()
   })
 
   it("logs in and returns to a safe internal route", async () => {
     const onNavigate = vi.fn()
     window.history.replaceState(null, "", "/login?returnTo=%2Forders")
     const { queryClient } = renderWithClient(
-      <LoginPage onNavigate={onNavigate} />
+      <LoginPage isDevelopment={false} onNavigate={onNavigate} />
     )
 
     fireEvent.change(screen.getByLabelText("用户名"), {
@@ -92,7 +211,9 @@ describe("auth components", () => {
   it("rejects an external-looking return path", async () => {
     const onNavigate = vi.fn()
     window.history.replaceState(null, "", "/login?returnTo=%2F%2Fevil.test")
-    renderWithClient(<LoginPage onNavigate={onNavigate} />)
+    renderWithClient(
+      <LoginPage isDevelopment={false} onNavigate={onNavigate} />
+    )
 
     fireEvent.change(screen.getByLabelText("用户名"), {
       target: { value: "neo" },
@@ -113,7 +234,9 @@ describe("auth components", () => {
         status: 401,
       })
     )
-    renderWithClient(<LoginPage onNavigate={vi.fn()} />)
+    renderWithClient(
+      <LoginPage isDevelopment={false} onNavigate={vi.fn()} />
+    )
 
     fireEvent.change(screen.getByLabelText("用户名"), {
       target: { value: "neo" },

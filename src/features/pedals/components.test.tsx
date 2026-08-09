@@ -266,8 +266,9 @@ describe("pedal feature components", () => {
     expect(header).toHaveClass("absolute", "bg-transparent")
     expect(content).toContainElement(search)
     expect(hero).not.toContainElement(search)
-    expect(screen.getByTestId("tonebox-brand-plane")).toHaveClass(
-      "fill-black/55"
+    expect(screen.getByTestId("tonebox-brand-glass")).toHaveAttribute(
+      "opacity",
+      "1"
     )
     expect(
       banner.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING

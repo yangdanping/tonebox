@@ -1,7 +1,7 @@
 # ToneBox 下一会话交接
 
-> 最近更新：2026-08-08
-> 状态：唯一有效 handoff；“单件库存与订单分配”里程碑已完成
+> 最近更新：2026-08-09
+> 状态：唯一有效 handoff；“单件库存与订单分配”及开发角色登录入口已完成
 
 ## 下一会话的最小目标
 
@@ -14,6 +14,7 @@
 ToneBox 已跑通单件级双角色租赁履约闭环：
 
 - customer 使用数据库 session 登录、提交单型号数量 1 的申请并查看订单时间线；
+- Vite development 登录页可一键创建租客或运营人员的真实数据库 session，并可返回游客目录；production 继续显示用户名/密码表单；
 - `pending` 不占库存，admin 确认时才原子分配一个实际单件；
 - `pedal_units` 是库存唯一权威，目录 `stockCount` 由 `available` 单件数量派生；
 - 每个单件有必填唯一 asset tag、可选唯一 serial number，以及 `available`、`maintenance`、`retired` 状态；
@@ -97,14 +98,14 @@ VITE_API_BASE_URL=http://127.0.0.1:3001 pnpm dev
 
 2026-08-08 收尾时保留了用户原有进程：前端在 `127.0.0.1:5173`，API 在 `100.107.181.55:3001`。前端已指向该 API，但后端预检没有允许 `http://127.0.0.1:5173`，所以直接 API/HTML 烟测通过，现有浏览器目录请求仍会被 CORS 阻断。本轮没有覆盖或重启用户进程；下次恢复先把 `CORS_ORIGIN` 加入实际前端 origin，再由项目所有者重启后端。
 
-种子脚本不会覆盖既有账号密码哈希，也不会重新激活维护/退役单件或删除额外单件。需要登录时显式重置开发账号或创建可清理的一次性账号。
+开发角色登录只在后端 `NODE_ENV=development` 时工作：`customer`/`admin` 分别解析到既有 `neo`/`ydp`，并验证实际数据库角色；非 development 返回 404。它不读取密码，也不隐式创建账号。若提示 `DEV_ACCOUNT_UNAVAILABLE`，先运行 `pnpm db:seed`；生产凭证登录仍可能需要显式重置历史密码。种子脚本不会重新激活维护/退役单件或删除额外库存。
 
 ## 当前验证基线
 
 前端：
 
 ```bash
-pnpm test       # 21 files / 125 tests
+pnpm test       # 22 files / 140 tests
 pnpm lint
 pnpm typecheck
 pnpm build
@@ -114,7 +115,7 @@ pnpm audit --prod
 后端：
 
 ```bash
-pnpm test              # 113 passed / 20 DB tests skipped by design
+pnpm test              # 121 passed / 20 DB tests skipped by design
 pnpm test:integration  # 3 files / 20 tests against PostgreSQL
 pnpm build
 pnpm audit --prod
@@ -123,6 +124,8 @@ pnpm audit --prod
 真实 PostgreSQL 已覆盖迁移竞态与活跃订单不变量、派生目录库存、分配 actor、重叠并发、闭区间端点、所有活跃状态、归还复用、维护单件排除、事务回滚与客户隐私。`--to 004` 与后续 005 的真实 CLI 演练也已通过。
 
 真实浏览器已覆盖 customer 待确认详情、admin 确认分配、队列/详情单件信息、完整履约链、customer 六事件终态和单件信息不泄露。admin 队列与 customer 详情在 390px 下均无横向溢出。
+
+开发角色入口还通过隔离端口真实浏览器覆盖游客、租客 `/orders`、运营人员 `/admin/orders` 和 390×844 响应式布局；生产预览只显示用户名/密码表单，浏览器控制台无 warning/error。本次角色 session 均通过退出删除，数据库复查残留为 0。
 
 浏览器桥接仍不能可靠操作原生 `input[type=date]`，因此日期表单由组件测试覆盖，真实订单由同一临时 customer 的 HTTP session 创建，后续路径走浏览器。浅色模式仍缺人工视觉复核；不要把这两个边界描述成完整浏览器覆盖。
 

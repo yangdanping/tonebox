@@ -1,6 +1,6 @@
 # ToneBox 关键决策
 
-> 最近更新：2026-08-08
+> 最近更新：2026-08-09
 > 本文只保留仍会影响后续开发的决策。实现过程和已完成任务由 Git 历史保存。
 
 ## 1. 交易可信度优先于视觉复杂度
@@ -47,9 +47,9 @@
 
 **背景：** 双角色租赁需要由服务端证明当前用户和权限，不能依赖前端按钮或 localStorage 角色。
 
-**决定：** 登录验证 bcrypt 密码，随机 token 通过 HttpOnly cookie 发送，数据库只保存 SHA-256 hash。CORS 使用精确 origin、credentials 和明确 methods。
+**决定：** 普通登录验证 bcrypt 密码。为了本地手测，development 额外允许把 `customer`/`admin` 映射到既有 `neo`/`ydp` 种子用户；查不到账号或实际角色不一致时拒绝，其他环境对该接口返回 404。两种入口都由服务端生成随机 token，通过 HttpOnly cookie 发送，数据库只保存 SHA-256 hash。CORS 使用精确 origin、credentials 和明确 methods。
 
-**后果：** customer/admin 角色由 middleware 强制执行；前端守卫只改善体验，不承担安全边界。
+**后果：** 开发角色入口不接收、保存或向浏览器打包密码，也不在登录时创建账号。customer/admin 角色仍由数据库和 middleware 强制执行；前端环境分支与路由守卫只改善体验，不承担安全边界，生产凭证登录保持不变。
 
 ## 7. Pending 订单不预占库存
 

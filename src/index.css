@@ -139,3 +139,39 @@
     @apply font-sans;
   }
 }
+
+@keyframes login-banner-pan {
+  0%,
+  8% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  76% {
+    opacity: 1;
+    transform: translate3d(-10.714%, 0, 0);
+  }
+  86% {
+    opacity: 0;
+    transform: translate3d(-10.714%, 0, 0);
+  }
+  87% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.login-banner-motion {
+  animation: login-banner-pan 30s linear infinite;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-banner-motion {
+    animation: none;
+    transform: translate3d(-5.357%, 0, 0);
+  }
+}

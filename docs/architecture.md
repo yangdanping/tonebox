@@ -1,6 +1,6 @@
 # ToneBox 系统架构
 
-> 最近更新：2026-08-08
+> 最近更新：2026-08-09
 
 ## 系统边界
 
@@ -73,6 +73,7 @@ Hono feature route 通过工厂函数接收 repository。catalog 保持最短的
 | 类型     | GET    | `/pedal-types`                 | public                  |
 | 音色标签 | GET    | `/tone-tags`                   | public                  |
 | 登录     | POST   | `/auth/login`                  | public                  |
+| 开发登录 | POST   | `/auth/dev-login`              | development only        |
 | 当前用户 | GET    | `/auth/me`                     | session                 |
 | 退出     | POST   | `/auth/logout`                 | optional session        |
 | 创建订单 | POST   | `/orders`                      | customer                |
@@ -85,12 +86,13 @@ PostgreSQL `bigint` ID 在 API、URL、前端类型和 query key 中都使用字
 
 ## Session 与权限
 
-1. 登录用 `bcryptjs` 验证密码；
-2. 服务端生成随机 session token；
-3. 浏览器只收到 `HttpOnly`、`SameSite=Lax` cookie；production 才启用 `Secure`；
-4. 数据库只保存 token 的 SHA-256 hash 和过期时间；
-5. `requireUser` 恢复安全用户对象，`requireRole` 执行 customer/admin 边界；
-6. 退出删除 hash 对应的 session，操作保持幂等。
+1. 普通登录用 `bcryptjs` 验证密码；
+2. development 的角色入口只接受 `customer`/`admin`，分别解析既有 `neo`/`ydp`，并要求数据库中的实际角色一致；非 development 请求在解析 body 前返回 404；
+3. 两种登录都由服务端生成随机 session token；
+4. 浏览器只收到 `HttpOnly`、`SameSite=Lax` cookie；production 才启用 `Secure`；
+5. 数据库只保存 token 的 SHA-256 hash 和过期时间；
+6. `requireUser` 恢复安全用户对象，`requireRole` 执行 customer/admin 边界；
+7. 退出删除 hash 对应的 session，操作保持幂等。
 
 浏览器 CORS 使用显式 `CORS_ORIGIN` allowlist并允许 credentials，不使用任意来源通配。开发时前端 origin 必须与后端配置完全一致。
 

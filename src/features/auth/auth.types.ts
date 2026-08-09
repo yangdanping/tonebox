@@ -11,3 +11,7 @@ export type LoginInput = {
   username: string
   password: string
 }
+
+export type DevLoginInput = {
+  role: AuthRole
+}

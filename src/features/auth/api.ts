@@ -1,6 +1,6 @@
 import { ApiError, requestData, type ApiOptions } from "@/api/http"
 
-import type { AuthUser, LoginInput } from "./auth.types"
+import type { AuthUser, DevLoginInput, LoginInput } from "./auth.types"
 
 export async function getCurrentUser(options: ApiOptions = {}) {
   try {
@@ -20,6 +20,14 @@ export async function getCurrentUser(options: ApiOptions = {}) {
 
 export function login(input: LoginInput, options: ApiOptions = {}) {
   return requestData<AuthUser>("/auth/login", {
+    ...options,
+    json: input,
+    method: "POST",
+  })
+}
+
+export function devLogin(input: DevLoginInput, options: ApiOptions = {}) {
+  return requestData<AuthUser>("/auth/dev-login", {
     ...options,
     json: input,
     method: "POST",
