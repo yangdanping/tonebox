@@ -73,9 +73,9 @@ ToneBox 已跑通单件级双角色租赁履约闭环，并增加 admin 盘点�
 当前已应用：
 
 ```text
-001_initial_schema.sql
-002_pedal_details.sql
-003_order_lifecycle.sql
+001_initial.sql
+002_drop_unused_catalog_search_index.sql
+003_authentic_product_media.sql
 004_unit_inventory_and_allocations.sql
 005_remove_legacy_stock_count.sql
 ```
