@@ -87,8 +87,8 @@ export function AdminInventoryPage({
             {inventoryQuery.data.map((group) => (
               <section className="border border-border" key={group.pedalId}>
                 <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border bg-muted/30 p-4 sm:p-5">
-                  <div>
-                    <h2 className="text-lg font-semibold tracking-[-0.02em]">
+                  <div className="min-w-0">
+                    <h2 className="break-words text-lg font-semibold tracking-[-0.02em]">
                       {group.brand} {group.model}
                     </h2>
                     <p className="mt-1 text-sm text-muted-foreground">

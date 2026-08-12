@@ -325,5 +325,6 @@ describe("App catalog", () => {
     expect(
       await screen.findByRole("heading", { name: "无权访问" })
     ).toBeInTheDocument()
+    expect(listPedalUnits).not.toHaveBeenCalled()
   })
 })

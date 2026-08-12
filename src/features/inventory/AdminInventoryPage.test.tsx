@@ -95,6 +95,24 @@ describe("admin inventory page", () => {
     expect(screen.getByText("已退役")).toBeInTheDocument()
   })
 
+  it("allows an unbroken database-length model name to wrap", async () => {
+    const unbrokenName = "X".repeat(120)
+    vi.mocked(listPedalUnits).mockResolvedValue([
+      {
+        ...groups[0],
+        brand: unbrokenName,
+      },
+    ])
+
+    renderPage()
+
+    const heading = await screen.findByRole("heading", {
+      name: `${unbrokenName} Readonly Model`,
+    })
+    expect(heading).toHaveClass("break-words")
+    expect(heading.parentElement).toHaveClass("min-w-0")
+  })
+
   it("shows a stable loading skeleton", () => {
     vi.mocked(listPedalUnits).mockReturnValue(new Promise(() => undefined))
 
