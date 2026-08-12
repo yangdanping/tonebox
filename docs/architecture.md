@@ -1,6 +1,6 @@
 # ToneBox 系统架构
 
-> 最近更新：2026-08-09
+> 最近更新：2026-08-12
 
 ## 系统边界
 
@@ -27,6 +27,7 @@ src/
 ├── api/http.ts            共享 fetch、credentials、响应 envelope 和 ApiError
 ├── app-routes.ts          轻量路径解析，BIGINT ID 保持字符串
 ├── features/auth/         登录、当前用户、角色导航
+├── features/inventory/    admin 单件库存只读页
 ├── features/pedals/       目录、筛选、详情和可信媒体状态
 ├── features/orders/       customer 表单/列表/详情和 admin 履约队列
 ├── i18n/                  中英文翻译
@@ -41,7 +42,7 @@ src/
 - 解析 `{ data }`；
 - 把 `{ error: { code, message, details } }` 转成带 HTTP status 的 `ApiError`。
 
-TanStack Query key 按领域分为 `auth`、`pedals`、`orders` 和 `admin-orders`。退出登录时清理身份相关订单缓存，避免角色切换后看到旧数据。
+TanStack Query key 按领域分为 `auth`、`pedals`、`orders`、`admin-orders` 和 `admin-inventory`。退出登录时清理身份相关订单与单件缓存，避免角色切换后看到旧的 admin 内部数据。
 
 ## 后端结构
 
@@ -50,6 +51,7 @@ src/
 ├── app.ts                 Hono 装配、CORS、依赖注入和 route mount
 ├── server.ts              环境加载与 Node 端口监听
 ├── features/auth/         session token、登录仓储和路由
+├── features/inventory/    admin-only 单件 route 与 PostgreSQL 查询
 ├── features/pedals/       catalog schema、route 和 PostgreSQL 查询
 ├── features/orders/       日期/金额规则、route 和订单事务
 ├── middleware/            auth 与统一错误边界
@@ -80,6 +82,7 @@ Hono feature route 通过工厂函数接收 repository。catalog 保持最短的
 | 我的订单 | GET    | `/orders`                      | customer                |
 | 订单详情 | GET    | `/orders/:id`                  | owner customer 或 admin |
 | 运营队列 | GET    | `/admin/orders?status=:status` | admin                   |
+| 单件库存 | GET    | `/admin/pedal-units`           | admin                   |
 | 状态转换 | PATCH  | `/admin/orders/:id/status`     | admin                   |
 
 PostgreSQL `bigint` ID 在 API、URL、前端类型和 query key 中都使用字符串。不要用 `Number(id)`，否则超过 JavaScript 安全整数的值会被静默改写。
@@ -115,6 +118,10 @@ customer 查询始终按 `user_id` 限定；越权订单和不存在订单都返
 `pedal_units` 是库存数量的唯一权威来源。每个单件属于一个型号，使用大小写不敏感的唯一 `asset_tag`、可选且大小写不敏感的唯一 `serial_number`，状态只有 `available`、`maintenance`、`retired`。目录 `stockCount` 是 API 兼容字段，查询时由 `available` 单件数量派生。
 
 `order_item_allocations` 保留订单项实际使用的单件、分配 admin 和分配时间。当前订单项数量固定为 1，因此 `order_item_id` 唯一；归还后不删除分配历史，但 `returned` 不参与未来租期冲突判断。
+
+admin 只读库存入口使用独立 `inventory` feature，从 `pedal_units` join `pedals` 后按型号分组，包含 inactive 型号和三种单件状态。它返回单件内部 ID、asset tag、可选 serial number 与时间戳，但不 join 用户、session、订单、shipping 或 allocation。公开 catalog 与 customer order API 的查询和类型不包含 inventory group，因此 customer 隐私边界不会依赖前端隐藏字段。
+
+只读入口不修改 schema、不加锁、不启动业务事务，也不创建 migration。新增、补录序列号和状态转换到来时，必须单独设计 `pedals -> pedal_units` 锁序、活跃 allocation 检查、失败回滚和同事务审计记录。
 
 `pending` 表示客户意向，不预占单件。admin 确认时，事务使用固定锁顺序：
 

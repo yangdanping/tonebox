@@ -1,7 +1,7 @@
 # 双角色租赁闭环：一次 Agent 协作案例
 
 > 项目：ToneBox
-> 阶段日期：2026-08-05 至 2026-08-08
+> 阶段日期：2026-08-05 至 2026-08-12
 > 角色：一名项目所有者 + Codex Agent
 
 ## 案例摘要
@@ -15,7 +15,7 @@
 - 开发者只有一人，需要用两个角色模拟业务；
 - 前端和后端是两个独立 Git 仓库；
 - 已有依赖升级和本机未跟踪目录不能被覆盖；
-- 不扩张到支付、物流轨迹、通知或序列号库存；
+- 不扩张到支付、物流轨迹、通知或库存运营写入；
 - 关键路径必须有真实 PostgreSQL 和浏览器证据，不能只依赖 mock；
 - 完成一个可验收阶段后安全暂停并留痕。
 
@@ -67,6 +67,14 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 
 真实浏览器随后显示由两个 `available` 单件派生出的“2 件可租”。admin 确认后在队列和详情看到具体 asset tag 与厂家序列号，并继续走完整履约链；customer 在确认前后和归还后都看不到内部单件信息。数据库同时证明分配 actor、六条事件和未误占的第二台单件。临时订单、事件、分配、session、账号、型号和单件最终逐表清零。
 
+### 10. 先建立只读运营边界
+
+进入“单件库存运营入口”时，Agent 没有直接创建写 API 或 migration，而是先重新核对 Git、004/005、真实 PostgreSQL、21 台现有单件和用户进程。审计还纠正了旧 handoff：保留的 3001 watcher 已经加载新 CORS 配置，不再需要项目所有者为此专门重启。
+
+本阶段只增加独立 admin-only 查询与 `/admin/inventory`。它包含 inactive 型号和全部单件状态，但从不 join 用户、订单、shipping 或 allocation；customer catalog/orders 的类型和查询完全不变。由于没有 schema 变化，没有创建 006，也没有提前创建审计空表、分页、筛选或通用库存 service。
+
+测试从 404/501/未实现 repository 的红灯开始。真实 PostgreSQL fixture 证明分组、排序、三种状态、空/非空序列号、字符串 bigint 和 ISO 时间；浏览器证明 admin 能看到 9 个型号与 21 台单件、customer 无权访问、390px 无横向溢出且控制台干净。Agent 使用隔离端口，只关闭自己启动的服务；精确临时数据复查为 0，原有 session 未误删。
+
 ## 关键提交
 
 ### Frontend
@@ -81,6 +89,7 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 - `d853264 feat(orders): manage fulfillment queues`
 - `e8465ef feat(orders): localize fulfillment timeline`
 - `c57bf43 feat(orders): display allocated units to admins`
+- `6f72062 feat(inventory): add admin unit catalog`
 
 ### Backend
 
@@ -93,6 +102,7 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 - `49f99e4 feat(orders): persist fulfillment transitions`
 - `e1c5fdf feat(inventory): model physical pedal units`
 - `50aab4d feat(orders): allocate physical units`
+- `ad9a458 feat(inventory): expose admin unit list`
 
 这些提交保留了设计、实现和验证的先后关系。工作树中的详细阶段文档后来被收敛，原文仍可通过这些提交附近的 Git 历史恢复。
 
@@ -125,6 +135,13 @@ Agent 创建一个测试 pedal，库存为 1，并生成两笔日期重叠的 `p
 - 真实数据库覆盖单件派生库存、并发分配、非重叠复用、维护状态和回滚；
 - 浏览器与数据库共同证明 admin 单件可见、customer 单件不可见、完整履约链和 390px 无溢出；
 - 迁移 guard 无半迁移残留，所有一次性验收数据逐表查询为 0。
+
+单件库存只读运营入口在 2026-08-12 结束时：
+
+- 前端 25 个测试文件、154 项测试通过；后端 124 项快速测试和 22 项真实 PostgreSQL 集成测试通过；
+- 两端生产构建、前端 lint/typecheck 和生产依赖审计通过；
+- admin 浏览器看到 9 个型号、21 台单件，customer 权限拒绝成立，390px 无横向溢出，控制台无 warning/error；
+- 没有新增 migration，临时型号、单件和订单残留均为 0，原有 2 条 session 保留。
 
 ## 有效做法
 
