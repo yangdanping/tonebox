@@ -6,6 +6,7 @@ import { AuthNavigation } from "@/features/auth/AuthNavigation"
 import { LoginPage } from "@/features/auth/LoginPage"
 import { currentUserQueryOptions } from "@/features/auth/queries"
 import type { AuthRole, AuthUser } from "@/features/auth/auth.types"
+import { AdminInventoryPage } from "@/features/inventory/AdminInventoryPage"
 import { AdminOrdersPage } from "@/features/orders/AdminOrdersPage"
 import { OrderDetailPage } from "@/features/orders/OrderDetailPage"
 import { OrdersPage } from "@/features/orders/OrdersPage"
@@ -124,6 +125,17 @@ function AppRoutes() {
             accountNavigation={defaultAccountNavigation}
             onNavigate={navigate}
           />
+        </ProtectedRoute>
+      )
+      break
+    case "admin-inventory":
+      page = (
+        <ProtectedRoute
+          currentUserQuery={currentUserQuery}
+          onNavigate={navigate}
+          role="admin"
+        >
+          <AdminInventoryPage accountNavigation={defaultAccountNavigation} />
         </ProtectedRoute>
       )
       break

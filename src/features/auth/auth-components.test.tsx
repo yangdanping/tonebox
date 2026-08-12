@@ -266,6 +266,19 @@ describe("auth components", () => {
     )
   })
 
+  it("shows both order and inventory workspaces to admins", () => {
+    renderWithClient(<AuthNavigation onNavigate={vi.fn()} user={admin} />)
+
+    expect(screen.getByRole("link", { name: "订单管理" })).toHaveAttribute(
+      "href",
+      "/admin/orders"
+    )
+    expect(screen.getByRole("link", { name: "单件库存" })).toHaveAttribute(
+      "href",
+      "/admin/inventory"
+    )
+  })
+
   it("clears private query caches on logout", async () => {
     const onNavigate = vi.fn()
     const { queryClient } = renderWithClient(
@@ -274,6 +287,7 @@ describe("auth components", () => {
     queryClient.setQueryData(authKeys.me(), customer)
     queryClient.setQueryData(["orders", "list"], [{ id: "1" }])
     queryClient.setQueryData(["admin-orders", "list", "pending"], [{ id: "1" }])
+    queryClient.setQueryData(["admin-inventory", "list"], [{ pedalId: "1" }])
 
     fireEvent.click(screen.getByRole("button", { name: "退出" }))
 
@@ -282,6 +296,9 @@ describe("auth components", () => {
     expect(queryClient.getQueryData(["orders", "list"])).toBeUndefined()
     expect(
       queryClient.getQueryData(["admin-orders", "list", "pending"])
+    ).toBeUndefined()
+    expect(
+      queryClient.getQueryData(["admin-inventory", "list"])
     ).toBeUndefined()
   })
 })

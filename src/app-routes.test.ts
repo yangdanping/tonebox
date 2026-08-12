@@ -8,6 +8,7 @@ describe("resolveAppRoute", () => {
     ["/login", { name: "login" }],
     ["/orders", { name: "orders" }],
     ["/admin/orders", { name: "admin-orders" }],
+    ["/admin/inventory", { name: "admin-inventory" }],
   ])("resolves static route %s", (path, route) => {
     expect(resolveAppRoute(path)).toEqual(route)
   })

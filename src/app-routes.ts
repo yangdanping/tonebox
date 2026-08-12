@@ -5,6 +5,7 @@ export type AppRoute =
   | { name: "orders" }
   | { name: "order-detail"; id: string }
   | { name: "admin-orders" }
+  | { name: "admin-inventory" }
   | { name: "not-found" }
 
 const POSTGRES_BIGINT_MAX = 9_223_372_036_854_775_807n
@@ -34,6 +35,10 @@ export function resolveAppRoute(pathname: string): AppRoute {
 
   if (pathname === "/admin/orders") {
     return { name: "admin-orders" }
+  }
+
+  if (pathname === "/admin/inventory") {
+    return { name: "admin-inventory" }
   }
 
   const pedalMatch = /^\/pedals\/([^/]+)$/.exec(pathname)

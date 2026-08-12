@@ -30,7 +30,8 @@ export function AuthNavigation({
       queryClient.removeQueries({
         predicate: (query) =>
           query.queryKey[0] === "orders" ||
-          query.queryKey[0] === "admin-orders",
+          query.queryKey[0] === "admin-orders" ||
+          query.queryKey[0] === "admin-inventory",
       })
       onNavigate("/")
     },
@@ -49,9 +50,13 @@ export function AuthNavigation({
     )
   }
 
-  const destination = user?.role === "admin" ? "/admin/orders" : "/orders"
-  const destinationLabel =
-    user?.role === "admin" ? t("auth.adminOrders") : t("auth.myOrders")
+  const destinations =
+    user?.role === "admin"
+      ? [
+          { path: "/admin/orders", label: t("auth.adminOrders") },
+          { path: "/admin/inventory", label: t("auth.adminInventory") },
+        ]
+      : [{ path: "/orders", label: t("auth.myOrders") }]
   const loginReturnTo = `${window.location.pathname}${window.location.search}`
   const loginPath =
     loginReturnTo === "/"
@@ -102,13 +107,17 @@ export function AuthNavigation({
       >
         {user.displayName}
       </span>
-      <a
-        className={linkClassName}
-        href={destination}
-        onClick={(event) => handleLink(event, destination)}
-      >
-        {destinationLabel}
-      </a>
+      {destinations.map(({ label, path }) => (
+        <a
+          aria-current={window.location.pathname === path ? "page" : undefined}
+          className={linkClassName}
+          href={path}
+          key={path}
+          onClick={(event) => handleLink(event, path)}
+        >
+          {label}
+        </a>
+      ))}
       <Button
         className={cn(
           overlay &&

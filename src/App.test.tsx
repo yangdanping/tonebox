@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { App } from "./App"
 import { getCurrentUser } from "./features/auth/api"
 import type { AuthUser } from "./features/auth/auth.types"
+import { listPedalUnits } from "./features/inventory/api"
 import { listAdminOrders } from "./features/orders/api"
 import { getCatalogFilters, getPedal, listPedals } from "./features/pedals/api"
 import type { Pedal } from "./features/pedals/pedals.types"
@@ -35,6 +36,10 @@ vi.mock("./features/orders/api", () => ({
   listAdminOrders: vi.fn(),
   listOrders: vi.fn(),
   transitionOrder: vi.fn(),
+}))
+
+vi.mock("./features/inventory/api", () => ({
+  listPedalUnits: vi.fn(),
 }))
 
 const admin: AuthUser = {
@@ -116,6 +121,7 @@ describe("App catalog", () => {
     vi.mocked(getPedal).mockResolvedValue(dispatchMaster)
     vi.mocked(listPedals).mockResolvedValue([dispatchMaster])
     vi.mocked(getCurrentUser).mockResolvedValue(null)
+    vi.mocked(listPedalUnits).mockResolvedValue([])
     vi.mocked(listAdminOrders).mockResolvedValue([])
     window.history.replaceState(null, "", "/")
   })
@@ -278,6 +284,41 @@ describe("App catalog", () => {
   it("shows a forbidden page when a customer opens the admin route", async () => {
     vi.mocked(getCurrentUser).mockResolvedValue(customer)
     window.history.replaceState(null, "", "/admin/orders")
+
+    renderWithQueryClient(<App />)
+
+    expect(
+      await screen.findByRole("heading", { name: "无权访问" })
+    ).toBeInTheDocument()
+  })
+
+  it("redirects an unauthenticated inventory route to login", async () => {
+    window.history.replaceState(null, "", "/admin/inventory")
+
+    renderWithQueryClient(<App />)
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/login")
+    })
+    expect(new URLSearchParams(window.location.search).get("returnTo")).toBe(
+      "/admin/inventory"
+    )
+  })
+
+  it("allows an admin to reach physical unit inventory", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(admin)
+    window.history.replaceState(null, "", "/admin/inventory")
+
+    renderWithQueryClient(<App />)
+
+    expect(
+      await screen.findByRole("heading", { name: "单件库存" })
+    ).toBeInTheDocument()
+  })
+
+  it("shows a forbidden page when a customer opens inventory", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(customer)
+    window.history.replaceState(null, "", "/admin/inventory")
 
     renderWithQueryClient(<App />)
 
