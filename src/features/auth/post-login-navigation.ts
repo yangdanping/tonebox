@@ -31,7 +31,11 @@ export function resolvePostLoginDestination(
 ) {
   const fallback = ROLE_WORKSPACE[role]
 
-  if (!returnTo?.startsWith("/") || returnTo.startsWith("//")) {
+  if (
+    !returnTo?.startsWith("/") ||
+    returnTo.startsWith("//") ||
+    returnTo.includes("\\")
+  ) {
     return fallback
   }
 
