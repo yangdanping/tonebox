@@ -11,10 +11,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { App } from "./App"
-import { getCurrentUser } from "./features/auth/api"
+import { devLogin, getCurrentUser } from "./features/auth/api"
 import type { AuthUser } from "./features/auth/auth.types"
 import { listPedalUnits } from "./features/inventory/api"
-import { listAdminOrders } from "./features/orders/api"
+import { listAdminOrders, listOrders } from "./features/orders/api"
 import { getCatalogFilters, getPedal, listPedals } from "./features/pedals/api"
 import type { Pedal } from "./features/pedals/pedals.types"
 
@@ -25,6 +25,7 @@ vi.mock("./features/pedals/api", () => ({
 }))
 
 vi.mock("./features/auth/api", () => ({
+  devLogin: vi.fn(),
   getCurrentUser: vi.fn(),
   login: vi.fn(),
   logout: vi.fn(),
@@ -121,8 +122,10 @@ describe("App catalog", () => {
     vi.mocked(getPedal).mockResolvedValue(dispatchMaster)
     vi.mocked(listPedals).mockResolvedValue([dispatchMaster])
     vi.mocked(getCurrentUser).mockResolvedValue(null)
+    vi.mocked(devLogin).mockResolvedValue(customer)
     vi.mocked(listPedalUnits).mockResolvedValue([])
     vi.mocked(listAdminOrders).mockResolvedValue([])
+    vi.mocked(listOrders).mockResolvedValue([])
     window.history.replaceState(null, "", "/")
   })
 
@@ -209,6 +212,31 @@ describe("App catalog", () => {
     expect(
       screen.queryByRole("button", { name: "播放音色预览" })
     ).not.toBeInTheDocument()
+  })
+
+  it("returns a renter to the selected pedal after development login", async () => {
+    window.history.replaceState(null, "", "/pedals/1?lang=en-US")
+    renderWithQueryClient(<App />)
+
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Sign in to request rental" })
+    )
+    expect(window.location.pathname).toBe("/login")
+    expect(new URLSearchParams(window.location.search).get("returnTo")).toBe(
+      "/pedals/1?lang=en-US"
+    )
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Enter as renter" })
+    )
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/pedals/1")
+      expect(window.location.search).toBe("?lang=en-US")
+    })
+    expect(
+      screen.getByRole("button", { name: "Submit rental request" })
+    ).toBeInTheDocument()
   })
 
   it("opens the Boss RV-6 detail route from the catalog", async () => {

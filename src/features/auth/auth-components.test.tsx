@@ -121,6 +121,35 @@ describe("auth components", () => {
     }
   )
 
+  it("returns a development renter to the selected pedal with query state", async () => {
+    const onNavigate = vi.fn()
+    window.history.replaceState(
+      null,
+      "",
+      "/login?returnTo=%2Fpedals%2F2%3Flang%3Den-US"
+    )
+    renderWithClient(<LoginPage onNavigate={onNavigate} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "以租客身份进入" }))
+
+    await waitFor(() => {
+      expect(onNavigate).toHaveBeenCalledWith("/pedals/2?lang=en-US")
+    })
+  })
+
+  it("uses the authenticated role returned by development login", async () => {
+    vi.mocked(devLogin).mockResolvedValue(admin)
+    const onNavigate = vi.fn()
+    window.history.replaceState(null, "", "/login?returnTo=%2Forders")
+    renderWithClient(<LoginPage onNavigate={onNavigate} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "以租客身份进入" }))
+
+    await waitFor(() => {
+      expect(onNavigate).toHaveBeenCalledWith("/admin/orders")
+    })
+  })
+
   it("returns to the catalog as a guest without logging in", () => {
     const onNavigate = vi.fn()
     renderWithClient(<LoginPage onNavigate={onNavigate} />)
@@ -223,8 +252,39 @@ describe("auth components", () => {
     })
     fireEvent.click(screen.getByRole("button", { name: "登录" }))
 
-    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("/"))
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("/orders"))
   })
+
+  it.each([
+    [customer, "/admin/orders", "/orders"],
+    [admin, "/orders", "/admin/orders"],
+  ] as const)(
+    "falls back when %s logs in with an incompatible return path",
+    async (user, returnTo, expected) => {
+      vi.mocked(login).mockResolvedValue(user)
+      const onNavigate = vi.fn()
+      window.history.replaceState(
+        null,
+        "",
+        `/login?returnTo=${encodeURIComponent(returnTo)}`
+      )
+      renderWithClient(
+        <LoginPage isDevelopment={false} onNavigate={onNavigate} />
+      )
+
+      fireEvent.change(screen.getByLabelText("用户名"), {
+        target: { value: "neo" },
+      })
+      fireEvent.change(screen.getByLabelText("密码"), {
+        target: { value: "correct-password" },
+      })
+      fireEvent.click(screen.getByRole("button", { name: "登录" }))
+
+      await waitFor(() => {
+        expect(onNavigate).toHaveBeenCalledWith(expected)
+      })
+    }
+  )
 
   it("keeps credentials in place when login fails", async () => {
     vi.mocked(login).mockRejectedValue(

@@ -10,17 +10,14 @@ import { shouldHandleClientNavigation } from "@/lib/navigation"
 
 import { devLogin, login } from "./api"
 import { LoginBanner } from "./LoginBanner"
+import { resolvePostLoginDestination } from "./post-login-navigation"
 import { authKeys } from "./queries"
 import type { AuthRole } from "./auth.types"
 
-function getSafeReturnTo() {
+function getPostLoginDestination(role: AuthRole) {
   const returnTo = new URLSearchParams(window.location.search).get("returnTo")
 
-  if (!returnTo || !returnTo.startsWith("/") || returnTo.startsWith("//")) {
-    return "/"
-  }
-
-  return returnTo
+  return resolvePostLoginDestination(returnTo, role, window.location.origin)
 }
 
 export function LoginPage({
@@ -39,14 +36,14 @@ export function LoginPage({
     mutationFn: (input: { username: string; password: string }) => login(input),
     onSuccess: (user) => {
       queryClient.setQueryData(authKeys.me(), user)
-      onNavigate(getSafeReturnTo())
+      onNavigate(getPostLoginDestination(user.role))
     },
   })
   const devLoginMutation = useMutation({
     mutationFn: (role: AuthRole) => devLogin({ role }),
     onSuccess: (user) => {
       queryClient.setQueryData(authKeys.me(), user)
-      onNavigate(user.role === "admin" ? "/admin/orders" : "/orders")
+      onNavigate(getPostLoginDestination(user.role))
     },
   })
   const loginErrorMessage =
