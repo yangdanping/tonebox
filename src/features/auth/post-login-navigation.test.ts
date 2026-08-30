@@ -6,7 +6,7 @@ const origin = "https://tonebox.test"
 
 describe("resolvePostLoginDestination", () => {
   it.each([
-    ["customer", "/pedals/2?lang=en-US#request", "/pedals/2?lang=en-US#request"],
+    ["customer", "/pedals/2?lang=en-US#request", "/pedals/2?lang=en-US"],
     ["admin", "/?type=delay&lang=en-US", "/?type=delay&lang=en-US"],
     ["customer", "/orders/42", "/orders/42"],
     ["admin", "/orders/42", "/orders/42"],

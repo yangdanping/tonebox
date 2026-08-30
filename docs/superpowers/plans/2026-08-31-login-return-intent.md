@@ -12,13 +12,22 @@
 
 - Scope is Plan A only: login intent continuity; do not add payment, cancellation, rental-review, or unrelated visual changes.
 - A customer fallback is `/orders`; an admin fallback is `/admin/orders`.
-- Preserve valid targets as normalized `pathname + search + hash`, including `lang` and catalog filters.
+- Preserve valid targets as normalized `pathname + search`, including `lang` and catalog filters; discard hash fragments.
 - Trust the role returned by the login API, not the development-role button that was clicked.
 - Accept only same-origin, known application routes compatible with the returned role.
 - Public catalog and pedal-detail routes accept both roles; `/orders` accepts customers; `/admin/orders` and `/admin/inventory` accept admins; `/orders/:id` accepts both authenticated roles under the existing router contract.
 - Reject `/login`, unknown/not-found routes, invalid IDs, relative or absolute external targets, protocol-relative targets, and backslash authority-confusion targets.
 - Preserve modified-click link behavior and do not create an order or mutate inventory during verification.
 - Follow test-driven development: observe each new regression test fail for the expected reason before production code is changed.
+
+| Returned role | Requested target | Resolver result |
+| --- | --- | --- |
+| customer | `/` | `/` |
+| admin | `/pedals/2` | `/pedals/2` |
+| customer | `/orders` | `/orders` |
+| admin | `/admin/orders` | `/admin/orders` |
+| admin | `/admin/inventory` | `/admin/inventory` |
+| customer | `/admin/inventory` | `/orders` fallback |
 
 ---
 
@@ -43,7 +52,7 @@ const origin = "https://tonebox.test"
 
 describe("resolvePostLoginDestination", () => {
   it.each([
-    ["customer", "/pedals/2?lang=en-US#request", "/pedals/2?lang=en-US#request"],
+    ["customer", "/pedals/2?lang=en-US#request", "/pedals/2?lang=en-US"],
     ["admin", "/?type=delay&lang=en-US", "/?type=delay&lang=en-US"],
     ["customer", "/orders/42", "/orders/42"],
     ["admin", "/orders/42", "/orders/42"],
@@ -123,7 +132,7 @@ export function resolvePostLoginDestination(
       return fallback
     }
 
-    return `${target.pathname}${target.search}${target.hash}`
+    return `${target.pathname}${target.search}`
   } catch {
     return fallback
   }

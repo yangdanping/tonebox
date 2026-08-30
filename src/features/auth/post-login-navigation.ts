@@ -47,7 +47,7 @@ export function resolvePostLoginDestination(
       return fallback
     }
 
-    return `${target.pathname}${target.search}${target.hash}`
+    return `${target.pathname}${target.search}`
   } catch {
     return fallback
   }
