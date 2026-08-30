@@ -6,10 +6,15 @@ const origin = "https://tonebox.test"
 
 describe("resolvePostLoginDestination", () => {
   it.each([
+    ["customer", "/", "/"],
+    ["admin", "/pedals/2", "/pedals/2"],
     ["customer", "/pedals/2?lang=en-US#request", "/pedals/2?lang=en-US"],
     ["admin", "/?type=delay&lang=en-US", "/?type=delay&lang=en-US"],
+    ["customer", "/orders", "/orders"],
     ["customer", "/orders/42", "/orders/42"],
     ["admin", "/orders/42", "/orders/42"],
+    ["admin", "/admin/orders", "/admin/orders"],
+    ["admin", "/admin/inventory", "/admin/inventory"],
   ] as const)("keeps a valid %s target", (role, returnTo, expected) => {
     expect(resolvePostLoginDestination(returnTo, role, origin)).toBe(expected)
   })
@@ -19,6 +24,7 @@ describe("resolvePostLoginDestination", () => {
     ["admin", null, "/admin/orders"],
     ["customer", "/admin/orders", "/orders"],
     ["admin", "/orders", "/admin/orders"],
+    ["customer", "/admin/inventory", "/orders"],
     ["customer", "//evil.test", "/orders"],
     ["customer", "/\\evil.test", "/orders"],
     ["customer", "/orders\\42", "/orders"],
