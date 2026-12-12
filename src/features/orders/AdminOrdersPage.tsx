@@ -19,7 +19,7 @@ import { getOrderStatusLabel } from "./order-copy"
 import { AllocatedUnit, ShippingDetails } from "./OrderInfo"
 import type {
   AdminOrderTransition,
-  OrderDetail,
+  AdminOrderSummary,
   OrderStatus,
 } from "./orders.types"
 import { adminOrderKeys, adminOrdersQueryOptions, orderKeys } from "./queries"
@@ -49,7 +49,7 @@ export function AdminOrdersPage({
     }) => transitionOrder(id, targetStatus),
     onSuccess: (order, { sourceStatus }) => {
       queryClient.setQueryData(orderKeys.detail(order.id), order)
-      queryClient.setQueryData<OrderDetail[]>(
+      queryClient.setQueryData<AdminOrderSummary[]>(
         adminOrderKeys.list(sourceStatus),
         (current = []) => current.filter((item) => item.id !== order.id)
       )
@@ -73,7 +73,7 @@ export function AdminOrdersPage({
         ? t("adminOrders.transitionConflict")
         : t("adminOrders.decisionFailed")
   const transition = (
-    order: OrderDetail,
+    order: AdminOrderSummary,
     targetStatus: AdminOrderTransition
   ) => {
     if (

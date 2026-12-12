@@ -73,7 +73,6 @@ const dispatchMaster: Pedal = {
   imageLicense: null,
   imageLicenseUrl: null,
   imageSourceUrl: null,
-  audioPreset: { family: "delay" },
   visualConfig: { accentColor: "#7187ff" },
   isActive: true,
   type: { id: "2", slug: "delay", name: "Delay" },
@@ -163,7 +162,7 @@ describe("App catalog", () => {
     expect(screen.getByText("EarthQuaker Devices")).toBeInTheDocument()
     expect(screen.getByText("¥45.00")).toBeInTheDocument()
     expect(screen.getByText("日租")).toBeInTheDocument()
-    expect(screen.getByText("2 件可租")).toBeInTheDocument()
+    expect(screen.getByText("库存 2 件")).toBeInTheDocument()
   })
 
   it("uses the URL locale for English without a visible switcher", async () => {
@@ -182,7 +181,7 @@ describe("App catalog", () => {
       await screen.findByRole("link", { name: "Dispatch Master" })
     ).toBeInTheDocument()
     expect(screen.getByText("daily")).toBeInTheDocument()
-    expect(screen.getByText("2 available")).toBeInTheDocument()
+    expect(screen.getByText("2 in stock")).toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: "English" })
     ).not.toBeInTheDocument()

@@ -8,7 +8,7 @@ export function ShippingDetails({
   order,
   inline = false,
 }: {
-  order: OrderDetail
+  order: Pick<OrderDetail, "shippingName" | "shippingPhone" | "shippingAddress">
   inline?: boolean
 }) {
   const { t } = useI18n()

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { getCatalogFilters, getPedal, listPedals } from "./api"
+import {
+  getCatalogFilters,
+  getPedal,
+  getPedalAvailability,
+  listPedals,
+} from "./api"
 import type { Pedal, PedalType, ToneTag } from "./pedals.types"
 
 function jsonResponse(body: unknown, init: ResponseInit = {}) {
@@ -28,7 +33,6 @@ describe("pedals api", () => {
       imageLicense: null,
       imageLicenseUrl: null,
       imageSourceUrl: null,
-      audioPreset: { family: "delay" },
       visualConfig: { accentColor: "#7187ff" },
       isActive: true,
       type: { id: "2", slug: "delay", name: "Delay" },
@@ -53,6 +57,23 @@ describe("pedals api", () => {
     expect(pedals).toEqual([pedal])
   })
 
+  it("requests availability for a closed date range and forwards cancellation", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ data: { availableCount: 0 } }))
+    const { signal } = new AbortController()
+    const result = await getPedalAvailability("1", "2027-01-12", "2027-01-12", {
+      baseUrl: "http://tonebox.test",
+      fetcher,
+      signal,
+    })
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://tonebox.test/pedals/1/availability?rentalStartDate=2027-01-12&rentalEndDate=2027-01-12",
+      { credentials: "include", signal }
+    )
+    expect(result).toEqual({ availableCount: 0 })
+  })
+
   it("requests a single pedal by id without an api prefix", async () => {
     const pedal: Pedal = {
       id: "1",
@@ -70,7 +91,6 @@ describe("pedals api", () => {
       imageLicense: null,
       imageLicenseUrl: null,
       imageSourceUrl: null,
-      audioPreset: { family: "delay" },
       visualConfig: { accentColor: "#7187ff" },
       isActive: true,
       type: { id: "2", slug: "delay", name: "Delay" },

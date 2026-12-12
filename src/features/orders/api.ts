@@ -1,7 +1,9 @@
 import { requestData, type ApiOptions } from "@/api/http"
 
 import type {
+  AdminOrderSummary,
   AdminOrderTransition,
+  CustomerOrderSummary,
   CreateOrderInput,
   OrderDetail,
   OrderStatus,
@@ -16,7 +18,7 @@ export function createOrder(input: CreateOrderInput, options: ApiOptions = {}) {
 }
 
 export function listOrders(options: ApiOptions = {}) {
-  return requestData<OrderDetail[]>("/orders", options)
+  return requestData<CustomerOrderSummary[]>("/orders", options)
 }
 
 export function getOrder(id: string, options: ApiOptions = {}) {
@@ -29,7 +31,7 @@ export function listAdminOrders(
 ) {
   const query = new URLSearchParams({ status })
 
-  return requestData<OrderDetail[]>(`/admin/orders?${query}`, options)
+  return requestData<AdminOrderSummary[]>(`/admin/orders?${query}`, options)
 }
 
 export function transitionOrder(

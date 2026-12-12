@@ -37,6 +37,19 @@ export function getPedal(id: string, options: ApiOptions = {}) {
   return requestData<Pedal>(`/pedals/${id}`, options)
 }
 
+export function getPedalAvailability(
+  id: string,
+  rentalStartDate: string,
+  rentalEndDate: string,
+  options: ApiOptions = {}
+) {
+  const params = new URLSearchParams({ rentalStartDate, rentalEndDate })
+  return requestData<{ availableCount: number }>(
+    `/pedals/${id}/availability?${params}`,
+    options
+  )
+}
+
 export async function getCatalogFilters(options: ApiOptions = {}) {
   const [toneTags, pedalTypes] = await Promise.all([
     requestData<ToneTag[]>("/tone-tags", options),

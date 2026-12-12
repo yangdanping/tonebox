@@ -11,10 +11,7 @@ export interface ToneTag {
   color: string | null
 }
 
-export type PedalAssetSource =
-  | "pending"
-  | "reference_photo"
-  | "inventory_photo"
+export type PedalAssetSource = "pending" | "reference_photo" | "inventory_photo"
 
 export interface Pedal {
   id: string
@@ -32,7 +29,6 @@ export interface Pedal {
   imageLicense: string | null
   imageLicenseUrl: string | null
   imageSourceUrl: string | null
-  audioPreset: Record<string, unknown>
   visualConfig: Record<string, unknown>
   isActive: boolean
   type: PedalType

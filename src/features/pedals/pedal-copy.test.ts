@@ -27,7 +27,6 @@ const basePedal: Pedal = {
   imageLicense: null,
   imageLicenseUrl: null,
   imageSourceUrl: null,
-  audioPreset: {},
   visualConfig: {},
   isActive: true,
   type: { id: "1", slug: "drive", name: "Drive" },

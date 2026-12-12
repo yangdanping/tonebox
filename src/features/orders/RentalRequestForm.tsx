@@ -1,8 +1,9 @@
 import * as React from "react"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { ApiError } from "@/api/http"
 import { Button } from "@/components/ui/button"
+import { getPedalAvailability } from "@/features/pedals/api"
 import type { Pedal } from "@/features/pedals/pedals.types"
 import { useI18n } from "@/i18n/useI18n"
 import { preserveLocale } from "@/lib/navigation"
@@ -19,6 +20,26 @@ import { RentalAmounts } from "./RentalAmounts"
 
 const fieldClassName =
   "w-full min-w-0 min-h-11 border border-input bg-background px-3 text-base outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
+
+function RentalAvailability({ input }: { input: CreateOrderInput }) {
+  const { t } = useI18n()
+  const { pedalId, rentalStartDate: start, rentalEndDate: end } = input
+  const availability = useQuery({
+    queryKey: ["pedals", "availability", pedalId, start, end],
+    queryFn: ({ signal }) =>
+      getPedalAvailability(pedalId, start, end, { signal }),
+    retry: false,
+    refetchOnWindowFocus: true,
+  })
+  if (availability.isFetching || availability.isPending)
+    return t("orders.checkingAvailability")
+  if (availability.isError) return t("orders.availabilityFailed")
+
+  const count = availability.data.availableCount
+  return count === 0
+    ? t("orders.noneAvailable")
+    : t("orders.availableForDates", { count })
+}
 
 export function RentalRequestForm({
   onNavigate,
@@ -151,7 +172,14 @@ export function RentalRequestForm({
       </div>
 
       <div aria-live="polite" aria-atomic="true" className="empty:hidden">
-        {preview && <RentalAmounts amounts={preview} />}
+        {preview && (
+          <>
+            <p className="mb-2 text-sm font-medium">
+              <RentalAvailability input={input} />
+            </p>
+            <RentalAmounts amounts={preview} />
+          </>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

@@ -12,16 +12,19 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/api/http"
+import { getPedalAvailability } from "@/features/pedals/api"
+import type { Pedal } from "@/features/pedals/pedals.types"
 import { LocaleContext } from "@/i18n/LocaleContext"
 import { LocaleProvider } from "@/i18n/LocaleProvider"
 import { translate, type Locale } from "@/i18n/translation"
-import type { Pedal } from "@/features/pedals/pedals.types"
 
 import { OrderDetailPage } from "./OrderDetailPage"
 import { OrdersPage } from "./OrdersPage"
 import { RentalRequestForm } from "./RentalRequestForm"
 import { createOrder, getOrder, listOrders } from "./api"
 import type { OrderDetail } from "./orders.types"
+
+vi.mock("@/features/pedals/api", () => ({ getPedalAvailability: vi.fn() }))
 
 vi.mock("./api", () => ({
   createOrder: vi.fn(),
@@ -45,7 +48,6 @@ const pedal: Pedal = {
   imageLicense: null,
   imageLicenseUrl: null,
   imageSourceUrl: null,
-  audioPreset: {},
   visualConfig: {},
   isActive: true,
   type: { id: "2", slug: "delay", name: "Delay" },
@@ -137,6 +139,7 @@ describe("customer order components", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(getPedalAvailability).mockResolvedValue({ availableCount: 2 })
     vi.mocked(createOrder).mockResolvedValue(order)
     vi.mocked(listOrders).mockResolvedValue([order])
     vi.mocked(getOrder).mockResolvedValue(order)
@@ -156,6 +159,55 @@ describe("customer order components", () => {
     expect(screen.getByText("3 天")).toBeInTheDocument()
     expect(screen.getByText("¥135.00")).toBeInTheDocument()
     expect(screen.getByText("¥735.00")).toBeInTheDocument()
+  })
+
+  it("only checks valid dates and refreshes availability when the period changes", async () => {
+    renderWithClient(
+      <RentalRequestForm
+        onNavigate={vi.fn()}
+        pedal={pedal}
+        today="2026-08-05"
+      />
+    )
+    expect(getPedalAvailability).not.toHaveBeenCalled()
+    fillValidRequest()
+    expect(await screen.findByText("所选租期可租 2 件")).toBeInTheDocument()
+    expect(getPedalAvailability).toHaveBeenCalledTimes(1)
+    vi.mocked(getPedalAvailability).mockResolvedValueOnce({ availableCount: 0 })
+    fireEvent.change(screen.getByLabelText("结束日期"), {
+      target: { value: "2026-08-09" },
+    })
+    expect(
+      await screen.findByText("所选租期暂无空闲器材，建议更换日期。")
+    ).toBeInTheDocument()
+    expect(getPedalAvailability).toHaveBeenLastCalledWith(
+      "1",
+      "2026-08-06",
+      "2026-08-09",
+      expect.anything()
+    )
+    fireEvent.change(screen.getByLabelText("结束日期"), {
+      target: { value: "2026-08-05" },
+    })
+    expect(screen.queryByText(/所选租期/)).not.toBeInTheDocument()
+    expect(getPedalAvailability).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps rental requests available when the estimate fails", async () => {
+    vi.mocked(getPedalAvailability).mockRejectedValueOnce(new Error("offline"))
+    renderWithClient(
+      <RentalRequestForm
+        onNavigate={vi.fn()}
+        pedal={pedal}
+        today="2026-08-05"
+      />
+    )
+    fillValidRequest()
+    expect(
+      await screen.findByText("暂时无法查询该租期的库存，仍可提交申请。")
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "提交租赁申请" }))
+    await waitFor(() => expect(createOrder).toHaveBeenCalledOnce())
   })
 
   it("submits to the server and opens the created order", async () => {

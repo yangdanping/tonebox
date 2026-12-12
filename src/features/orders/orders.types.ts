@@ -56,3 +56,23 @@ export type OrderDetail = {
   }
   events: OrderEvent[]
 }
+
+export type CustomerOrderSummary = Pick<
+  OrderDetail,
+  | "id"
+  | "status"
+  | "rentalStartDate"
+  | "rentalEndDate"
+  | "rentalDays"
+  | "totalDueAmount"
+> & { item: Pick<OrderDetail["item"], "pedalId" | "brand" | "model"> }
+
+export type AdminOrderSummary = CustomerOrderSummary &
+  Pick<
+    OrderDetail,
+    | "customerDisplayName"
+    | "shippingName"
+    | "shippingPhone"
+    | "shippingAddress"
+    | "allocatedUnit"
+  >

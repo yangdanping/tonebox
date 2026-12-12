@@ -168,7 +168,7 @@ export function PedalDetailPage({
                   </dt>
                   <dd className="mt-1 font-medium">
                     {pedal.stockCount > 0
-                      ? t("card.available", {
+                      ? t("detail.quantity", {
                           count: pedal.stockCount,
                         })
                       : t("card.outOfStock")}
@@ -189,7 +189,11 @@ export function PedalDetailPage({
                   {t("orders.outOfStockRequest")}
                 </p>
               ) : currentUser?.role === "customer" ? (
-                <RentalRequestForm onNavigate={onNavigate} pedal={pedal} />
+                <RentalRequestForm
+                  key={pedal.id}
+                  onNavigate={onNavigate}
+                  pedal={pedal}
+                />
               ) : currentUser?.role === "admin" ? (
                 <p className="border border-border bg-muted/50 p-4 text-sm text-muted-foreground">
                   {t("orders.adminCannotRequest")}

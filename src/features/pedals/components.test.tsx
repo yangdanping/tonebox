@@ -39,7 +39,6 @@ const dispatchMaster: Pedal = {
   imageLicense: null,
   imageLicenseUrl: null,
   imageSourceUrl: null,
-  audioPreset: { family: "delay" },
   visualConfig: { accentColor: "#7187ff" },
   isActive: true,
   type: { id: "2", slug: "delay", name: "Delay" },
@@ -173,10 +172,10 @@ describe("pedal feature components", () => {
       screen.queryByText("找到更接近你声音的效果器。")
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole("searchbox", { name: "搜索品牌或型号" })
+      screen.getByRole("searchbox", { name: "搜索品牌、型号或音色" })
     ).toHaveAttribute("name", "catalog-search")
     expect(
-      screen.getByRole("searchbox", { name: "搜索品牌或型号" })
+      screen.getByRole("searchbox", { name: "搜索品牌、型号或音色" })
     ).toHaveAttribute("autocomplete", "off")
 
     await screen.findByRole("link", { name: "Dispatch Master" })
@@ -215,7 +214,7 @@ describe("pedal feature components", () => {
     const results = screen.getByTestId("catalog-results")
     const grid = screen.getByTestId("catalog-grid")
     const search = screen.getByRole("searchbox", {
-      name: "搜索品牌或型号",
+      name: "搜索品牌、型号或音色",
     })
     const card = modelLink.closest("article")
     const heroHeaderInner = screen.getByRole("banner").firstElementChild
@@ -255,7 +254,7 @@ describe("pedal feature components", () => {
       name: "舞台上的吉他效果器踏板",
     })
     const search = screen.getByRole("searchbox", {
-      name: "搜索品牌或型号",
+      name: "搜索品牌、型号或音色",
     })
 
     expect(banner).toHaveAttribute("data-effect", "diamond")
@@ -406,7 +405,7 @@ describe("pedal feature components", () => {
     renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
 
     expect(
-      screen.getByRole("searchbox", { name: "搜索品牌或型号" })
+      screen.getByRole("searchbox", { name: "搜索品牌、型号或音色" })
     ).toHaveValue("ambient")
     expect(await screen.findByRole("button", { name: "延迟" })).toHaveAttribute(
       "aria-pressed",
