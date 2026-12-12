@@ -5,6 +5,7 @@ import { ApiError } from "@/api/http"
 import { Button } from "@/components/ui/button"
 import type { Pedal } from "@/features/pedals/pedals.types"
 import { useI18n } from "@/i18n/useI18n"
+import { preserveLocale } from "@/lib/navigation"
 
 import { createOrder } from "./api"
 import {
@@ -12,11 +13,12 @@ import {
   getBusinessDate,
   validateRentalRequest,
 } from "./order-preview"
-import { orderKeys } from "./queries"
 import type { CreateOrderInput } from "./orders.types"
+import { orderKeys } from "./queries"
+import { RentalAmounts } from "./RentalAmounts"
 
 const fieldClassName =
-  "min-h-11 border border-input bg-background px-3 text-base outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
+  "w-full min-w-0 min-h-11 border border-input bg-background px-3 text-base outline-none transition-[border-color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
 
 export function RentalRequestForm({
   onNavigate,
@@ -27,7 +29,7 @@ export function RentalRequestForm({
   pedal: Pedal
   today?: string
 }) {
-  const { locale, t } = useI18n()
+  const { t } = useI18n()
   const queryClient = useQueryClient()
   const [input, setInput] = React.useState<CreateOrderInput>({
     pedalId: pedal.id,
@@ -37,76 +39,88 @@ export function RentalRequestForm({
     shippingPhone: "",
     shippingAddress: "",
   })
-  const [fieldErrors, setFieldErrors] = React.useState<
-    ReturnType<typeof validateRentalRequest>
-  >({})
-  const preview = calculateOrderPreview(
-    pedal.dailyRate,
-    pedal.depositAmount,
-    input.rentalStartDate,
-    input.rentalEndDate
-  )
+  const [submitted, setSubmitted] = React.useState(false)
+  const errors = submitted ? validateRentalRequest(input, today) : {}
+  const preview =
+    input.rentalStartDate >= today &&
+    calculateOrderPreview(
+      pedal.dailyRate,
+      pedal.depositAmount,
+      input.rentalStartDate,
+      input.rentalEndDate
+    )
   const createMutation = useMutation({
     mutationFn: (orderInput: CreateOrderInput) => createOrder(orderInput),
     onSuccess: (order) => {
       queryClient.setQueryData(orderKeys.detail(order.id), order)
       void queryClient.invalidateQueries({ queryKey: orderKeys.list() })
-      onNavigate(`/orders/${order.id}`)
+      onNavigate(preserveLocale(`/orders/${order.id}`))
     },
   })
-  const money = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "CNY",
-  })
-  const setField = (field: keyof CreateOrderInput, value: string) => {
-    setInput((current) => ({ ...current, [field]: value }))
-    setFieldErrors((current) => ({ ...current, [field]: undefined }))
-  }
   const errorMessage =
     createMutation.error instanceof ApiError &&
     createMutation.error.code === "PEDAL_UNAVAILABLE"
       ? t("orders.pedalUnavailable")
-      : createMutation.error instanceof Error
-        ? createMutation.error.message
-        : t("orders.submitFailed")
+      : t("orders.submitFailed")
 
-  const field = (
+  function field(
     name: keyof Omit<CreateOrderInput, "pedalId">,
     label: string,
-    inputElement: React.ReactElement<{
-      "aria-describedby"?: string
-      "aria-invalid"?: boolean
-    }>
-  ) => {
-    const error = fieldErrors[name]
+    options: {
+      type?: "date" | "tel"
+      min?: string
+      maxLength?: number
+      autoComplete?: string
+    }
+  ) {
+    const error = errors[name]
     const errorId = `${name}-error`
+    const props = {
+      name,
+      required: true,
+      value: input[name],
+      "aria-describedby": error ? errorId : undefined,
+      "aria-invalid": error ? true : undefined,
+      onChange: (
+        event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+      ) => {
+        setInput({ ...input, [name]: event.target.value })
+      },
+    }
 
     return (
-      <label className="grid gap-2 text-sm font-medium">
+      <label className="grid min-w-0 gap-1.5 text-sm font-medium">
         {label}
-        {React.cloneElement(inputElement, {
-          "aria-describedby": error ? errorId : undefined,
-          "aria-invalid": error ? true : undefined,
-        })}
-        {error ? (
+        {name === "shippingAddress" ? (
+          <textarea
+            {...props}
+            {...options}
+            className={`${fieldClassName} min-h-20 resize-y py-3`}
+          />
+        ) : (
+          <input {...props} {...options} className={fieldClassName} />
+        )}
+        {error && (
           <span className="text-xs text-destructive" id={errorId}>
             {t(error)}
           </span>
-        ) : null}
+        )}
       </label>
     )
   }
 
   return (
     <form
-      className="grid gap-5 border border-border bg-card p-4 text-card-foreground sm:p-5"
+      className="grid min-w-0 gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        const errors = validateRentalRequest(input, today)
-        setFieldErrors(errors)
-
-        if (Object.keys(errors).length > 0) {
+        if (createMutation.isPending) return
+        setSubmitted(true)
+        const firstError = Object.keys(validateRentalRequest(input, today))[0]
+        if (firstError) {
+          const invalid = event.currentTarget.elements.namedItem(firstError)
+          if (invalid instanceof HTMLElement) invalid.focus()
           return
         }
 
@@ -125,94 +139,36 @@ export function RentalRequestForm({
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {field(
-          "rentalStartDate",
-          t("orders.startDate"),
-          <input
-            className={fieldClassName}
-            min={today}
-            name="rentalStartDate"
-            onChange={(event) =>
-              setField("rentalStartDate", event.target.value)
-            }
-            type="date"
-            value={input.rentalStartDate}
-          />
-        )}
-        {field(
-          "rentalEndDate",
-          t("orders.endDate"),
-          <input
-            className={fieldClassName}
-            min={input.rentalStartDate || today}
-            name="rentalEndDate"
-            onChange={(event) => setField("rentalEndDate", event.target.value)}
-            type="date"
-            value={input.rentalEndDate}
-          />
-        )}
+      <div className="grid gap-4 min-[380px]:grid-cols-2">
+        {field("rentalStartDate", t("orders.startDate"), {
+          type: "date",
+          min: today,
+        })}
+        {field("rentalEndDate", t("orders.endDate"), {
+          type: "date",
+          min: input.rentalStartDate > today ? input.rentalStartDate : today,
+        })}
       </div>
 
-      {preview ? (
-        <dl className="grid grid-cols-2 border border-border text-sm sm:grid-cols-4">
-          {[
-            [
-              t("orders.rentalDays"),
-              t("orders.days", { count: preview.rentalDays }),
-            ],
-            [t("orders.rent"), money.format(Number(preview.subtotalAmount))],
-            [t("orders.deposit"), money.format(Number(preview.depositAmount))],
-            [
-              t("orders.totalDue"),
-              money.format(Number(preview.totalDueAmount)),
-            ],
-          ].map(([label, value]) => (
-            <div
-              className="border-b border-border p-3 last:border-b-0 sm:border-r sm:border-b-0 sm:last:border-r-0"
-              key={label}
-            >
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="mt-1 font-medium tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
+      <div aria-live="polite" aria-atomic="true" className="empty:hidden">
+        {preview && <RentalAmounts amounts={preview} />}
+      </div>
 
-      {field(
-        "shippingName",
-        t("orders.shippingName"),
-        <input
-          autoComplete="name"
-          className={fieldClassName}
-          name="shippingName"
-          onChange={(event) => setField("shippingName", event.target.value)}
-          value={input.shippingName}
-        />
-      )}
-      {field(
-        "shippingPhone",
-        t("orders.shippingPhone"),
-        <input
-          autoComplete="tel"
-          className={fieldClassName}
-          inputMode="tel"
-          name="shippingPhone"
-          onChange={(event) => setField("shippingPhone", event.target.value)}
-          value={input.shippingPhone}
-        />
-      )}
-      {field(
-        "shippingAddress",
-        t("orders.shippingAddress"),
-        <textarea
-          autoComplete="street-address"
-          className={`${fieldClassName} min-h-24 resize-y py-3`}
-          name="shippingAddress"
-          onChange={(event) => setField("shippingAddress", event.target.value)}
-          value={input.shippingAddress}
-        />
-      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {field("shippingName", t("orders.shippingName"), {
+          autoComplete: "name",
+          maxLength: 80,
+        })}
+        {field("shippingPhone", t("orders.shippingPhone"), {
+          autoComplete: "tel",
+          type: "tel",
+          maxLength: 30,
+        })}
+      </div>
+      {field("shippingAddress", t("orders.shippingAddress"), {
+        autoComplete: "street-address",
+        maxLength: 300,
+      })}
 
       {createMutation.isError ? (
         <p

@@ -78,7 +78,7 @@ describe("auth api", () => {
         password: "correct-password",
       }),
       credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers: new Headers({ "Content-Type": "application/json" }),
       method: "POST",
     })
   })
@@ -93,15 +93,12 @@ describe("auth api", () => {
       )
     ).resolves.toEqual(user)
 
-    expect(fetcher).toHaveBeenCalledWith(
-      "http://tonebox.test/auth/dev-login",
-      {
-        body: JSON.stringify({ role: "customer" }),
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      }
-    )
+    expect(fetcher).toHaveBeenCalledWith("http://tonebox.test/auth/dev-login", {
+      body: JSON.stringify({ role: "customer" }),
+      credentials: "include",
+      headers: new Headers({ "Content-Type": "application/json" }),
+      method: "POST",
+    })
   })
 
   it("posts an idempotent logout request", async () => {

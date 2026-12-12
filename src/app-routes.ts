@@ -11,13 +11,11 @@ export type AppRoute =
 const POSTGRES_BIGINT_MAX = 9_223_372_036_854_775_807n
 
 function readPositiveBigint(value: string | undefined) {
-  if (!value || !/^\d+$/.test(value)) {
+  if (!value || value.length > 19 || !/^[1-9]\d*$/.test(value)) {
     return null
   }
 
-  const parsed = BigInt(value)
-
-  return parsed > 0n && parsed <= POSTGRES_BIGINT_MAX ? value : null
+  return BigInt(value) <= POSTGRES_BIGINT_MAX ? value : null
 }
 
 export function resolveAppRoute(pathname: string): AppRoute {

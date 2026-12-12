@@ -7,7 +7,7 @@ const ROLE_WORKSPACE: Record<AuthRole, string> = {
   customer: "/orders",
 }
 
-function canAccessRoute(role: AuthRole, route: AppRoute) {
+export function canAccessRoute(role: AuthRole, route: AppRoute) {
   switch (route.name) {
     case "catalog":
     case "pedal-detail":

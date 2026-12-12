@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -94,8 +95,7 @@ function renderWithClient(ui: React.ReactElement, locale?: Locale) {
     <LocaleContext.Provider
       value={{
         locale,
-        t: (key, params, fallback) =>
-          translate(locale, key, params, fallback),
+        t: (key, params, fallback) => translate(locale, key, params, fallback),
       }}
     >
       {ui}
@@ -240,6 +240,57 @@ describe("customer order components", () => {
     expect(screen.queryByText("内部资产标签")).not.toBeInTheDocument()
   })
 
+  it("shows the latest event first without changing the shared event history", async () => {
+    const events = [
+      order.events[0],
+      {
+        id: "2",
+        type: "order_confirmed",
+        title: "Rental request confirmed",
+        description: "",
+        createdAt: "2026-08-05T09:00:00.000Z",
+      },
+      {
+        id: "3",
+        type: "order_returned",
+        title: "Order returned",
+        description: "",
+        createdAt: "2026-08-05T09:00:00.000Z",
+      },
+    ]
+    Object.freeze(events)
+    vi.mocked(getOrder).mockResolvedValue({
+      ...order,
+      status: "returned",
+      events,
+    })
+
+    renderWithClient(
+      <OrderDetailPage accountNavigation={null} id="10" onNavigate={vi.fn()} />
+    )
+
+    await screen.findByRole("heading", { name: "订单时间线" })
+    const entries = within(screen.getByRole("list")).getAllByRole("listitem")
+    expect(
+      entries.map((entry) => entry.querySelector("p")?.textContent)
+    ).toEqual(["订单已归还", "租赁申请已确认", "租赁申请已提交"])
+    expect(within(entries[0]).getByText("最新进展")).toBeInTheDocument()
+    expect(screen.getByText("最新在上")).toBeInTheDocument()
+    expect(events.map((event) => event.id)).toEqual(["1", "2", "3"])
+  })
+
+  it("hides a cached allocation from the renter view", async () => {
+    vi.mocked(getOrder).mockResolvedValue({
+      ...order,
+      allocatedUnit: { assetTag: "TB-PRIVATE", serialNumber: null },
+    })
+    renderWithClient(
+      <OrderDetailPage accountNavigation={null} id="10" onNavigate={vi.fn()} />
+    )
+    await screen.findByRole("heading", { name: "Dispatch Master" })
+    expect(screen.queryByText("TB-PRIVATE")).not.toBeInTheDocument()
+  })
+
   it("renders allocated unit details when the admin API includes them", async () => {
     vi.mocked(getOrder).mockResolvedValue({
       ...order,
@@ -251,7 +302,12 @@ describe("customer order components", () => {
     })
 
     renderWithClient(
-      <OrderDetailPage accountNavigation={null} id="10" onNavigate={vi.fn()} />
+      <OrderDetailPage
+        isAdmin
+        accountNavigation={null}
+        id="10"
+        onNavigate={vi.fn()}
+      />
     )
 
     expect(await screen.findByText("已分配单件")).toBeInTheDocument()
@@ -260,10 +316,7 @@ describe("customer order components", () => {
   })
 
   it.each([
-    [
-      "zh-CN",
-      ["订单备货中", "订单已发货", "订单已送达", "订单已归还"],
-    ],
+    ["zh-CN", ["订单备货中", "订单已发货", "订单已送达", "订单已归还"]],
     [
       "en-US",
       [
@@ -325,4 +378,45 @@ describe("customer order components", () => {
       }
     }
   )
+
+  it("returns operators to the correct queue even before a unit is allocated", async () => {
+    vi.mocked(getOrder).mockResolvedValue({ ...order, status: "cancelled" })
+    renderWithClient(
+      <OrderDetailPage
+        isAdmin
+        accountNavigation={null}
+        id="10"
+        onNavigate={vi.fn()}
+      />
+    )
+    await screen.findByRole("heading", { name: "Dispatch Master" })
+    expect(screen.getByRole("link", { name: "返回订单管理" })).toHaveAttribute(
+      "href",
+      "/admin/orders?status=cancelled"
+    )
+    expect(
+      screen.queryByText("运营确认后将按以下信息安排寄送。")
+    ).not.toBeInTheDocument()
+    expect(
+      within(screen.getByRole("complementary")).queryByText("¥600.00")
+    ).not.toBeInTheDocument()
+    expect(screen.getByText("¥600.00")).toBeInTheDocument()
+  })
+
+  it("focuses the first invalid field and withholds a quote for past dates", () => {
+    renderWithClient(
+      <RentalRequestForm
+        pedal={pedal}
+        today="2026-08-07"
+        onNavigate={vi.fn()}
+      />
+    )
+    fillValidRequest()
+    const start = screen.getByLabelText("开始日期")
+    fireEvent.click(screen.getByRole("button", { name: "提交租赁申请" }))
+    expect(start).toHaveFocus()
+    expect(start).toHaveAccessibleDescription("开始日期不能早于今天")
+    expect(screen.queryByText("¥735.00")).not.toBeInTheDocument()
+    expect(createOrder).not.toHaveBeenCalled()
+  })
 })

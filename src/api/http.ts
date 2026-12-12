@@ -70,9 +70,18 @@ async function readJson<T>(response: Response): Promise<T> {
     const errorBody = body as ErrorEnvelope
 
     throw new ApiError({
-      code: errorBody.error?.code ?? "HTTP_ERROR",
-      details: errorBody.error?.details,
-      message: errorBody.error?.message ?? `Request failed: ${response.status}`,
+      code: errorBody?.error?.code ?? "HTTP_ERROR",
+      details: errorBody?.error?.details,
+      message:
+        errorBody?.error?.message ?? `Request failed: ${response.status}`,
+      status: response.status,
+    })
+  }
+
+  if (!body || typeof body !== "object" || !("data" in body)) {
+    throw new ApiError({
+      code: "INVALID_RESPONSE",
+      message: "Missing response data",
       status: response.status,
     })
   }
@@ -101,10 +110,10 @@ export async function requestData<T>(path: string, options: ApiOptions = {}) {
 
   if (json !== undefined) {
     requestInit.body = JSON.stringify(json)
-    requestInit.headers = {
-      "Content-Type": "application/json",
-      ...(headers as Record<string, string> | undefined),
-    }
+    const jsonHeaders = new Headers(headers)
+    if (!jsonHeaders.has("Content-Type"))
+      jsonHeaders.set("Content-Type", "application/json")
+    requestInit.headers = jsonHeaders
   } else {
     if (body !== undefined) {
       requestInit.body = body

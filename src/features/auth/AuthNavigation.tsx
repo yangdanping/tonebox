@@ -1,13 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
+import { AppLink } from "@/components/AppLink"
 import { buttonVariants, Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/useI18n"
-import { shouldHandleClientNavigation } from "@/lib/navigation"
+import { loginPath, preserveLocale } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
 import { logout } from "./api"
-import { authKeys } from "./queries"
 import type { AuthUser } from "./auth.types"
+import { setSession } from "./queries"
 
 export function AuthNavigation({
   appearance = "default",
@@ -26,14 +27,8 @@ export function AuthNavigation({
   const logoutMutation = useMutation({
     mutationFn: () => logout(),
     onSuccess: () => {
-      queryClient.setQueryData(authKeys.me(), null)
-      queryClient.removeQueries({
-        predicate: (query) =>
-          query.queryKey[0] === "orders" ||
-          query.queryKey[0] === "admin-orders" ||
-          query.queryKey[0] === "admin-inventory",
-      })
-      onNavigate("/")
+      setSession(queryClient, null)
+      onNavigate(preserveLocale("/"))
     },
   })
 
@@ -57,39 +52,23 @@ export function AuthNavigation({
           { path: "/admin/inventory", label: t("auth.adminInventory") },
         ]
       : [{ path: "/orders", label: t("auth.myOrders") }]
-  const loginReturnTo = `${window.location.pathname}${window.location.search}`
-  const loginPath =
-    loginReturnTo === "/"
-      ? "/login"
-      : `/login?${new URLSearchParams({ returnTo: loginReturnTo })}`
   const linkClassName = cn(
     buttonVariants({ variant: "ghost", size: "sm" }),
+    "px-2 underline-offset-4 aria-[current=page]:underline",
     overlay &&
       "text-white hover:bg-white/15 hover:text-white focus-visible:border-white/70 focus-visible:ring-white/30"
   )
 
-  const handleLink = (
-    event: React.MouseEvent<HTMLAnchorElement>,
-    path: string
-  ) => {
-    if (!shouldHandleClientNavigation(event)) {
-      return
-    }
-
-    event.preventDefault()
-    onNavigate(path)
-  }
-
   if (!user) {
     return (
       <nav aria-label={t("auth.accountNavigation")}>
-        <a
+        <AppLink
           className={linkClassName}
-          href={loginPath}
-          onClick={(event) => handleLink(event, loginPath)}
+          href={loginPath()}
+          onNavigate={onNavigate}
         >
           {t("auth.login")}
-        </a>
+        </AppLink>
       </nav>
     )
   }
@@ -101,25 +80,30 @@ export function AuthNavigation({
     >
       <span
         className={cn(
-          "px-2 text-sm font-medium text-muted-foreground",
+          "min-w-0 px-1 text-sm font-medium wrap-anywhere text-muted-foreground",
           overlay && "text-white/80"
         )}
       >
         {user.displayName}
       </span>
       {destinations.map(({ label, path }) => (
-        <a
+        <AppLink
           aria-current={window.location.pathname === path ? "page" : undefined}
           className={linkClassName}
-          href={path}
+          href={
+            window.location.pathname === path
+              ? path + window.location.search
+              : path
+          }
           key={path}
-          onClick={(event) => handleLink(event, path)}
+          onNavigate={onNavigate}
         >
           {label}
-        </a>
+        </AppLink>
       ))}
       <Button
         className={cn(
+          "px-2",
           overlay &&
             "text-white hover:bg-white/15 hover:text-white focus-visible:border-white/70 focus-visible:ring-white/30"
         )}

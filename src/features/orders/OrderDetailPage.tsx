@@ -1,48 +1,46 @@
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeft, MapPin, Phone, UserRound } from "lucide-react"
 
-import { buttonVariants, Button } from "@/components/ui/button"
+import { ApiError } from "@/api/http"
+import { PageNav } from "@/components/PageNav"
+import { Button } from "@/components/ui/button"
 import { useI18n } from "@/i18n/useI18n"
-import { shouldHandleClientNavigation } from "@/lib/navigation"
-import { cn } from "@/lib/utils"
 
-import { getOrderEventTitle, getOrderStatusLabel } from "./order-copy"
+import { getOrderStatusLabel } from "./order-copy"
+import { AllocatedUnit, ShippingDetails } from "./OrderInfo"
+import { OrderTimeline } from "./OrderTimeline"
 import { orderDetailQueryOptions } from "./queries"
+import { RentalAmounts } from "./RentalAmounts"
 
 export function OrderDetailPage({
   accountNavigation,
   id,
+  isAdmin = false,
   onNavigate,
 }: {
   accountNavigation: React.ReactNode
   id: string
+  isAdmin?: boolean
   onNavigate: (path: string) => void
 }) {
-  const { locale, t } = useI18n()
+  const { t } = useI18n()
   const orderQuery = useQuery(orderDetailQueryOptions(id))
-  const money = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "CNY",
-  })
+  const missing =
+    orderQuery.error instanceof ApiError && orderQuery.error.status === 404
+  const status = orderQuery.data?.status
+  const queuePath =
+    status && status !== "pending"
+      ? `/admin/orders?status=${status}`
+      : "/admin/orders"
 
   return (
     <main className="min-h-svh bg-background text-foreground" id="main-content">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-5 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <a
-            className={cn(buttonVariants({ variant: "ghost" }), "w-fit")}
-            href="/orders"
-            onClick={(event) => {
-              if (!shouldHandleClientNavigation(event)) return
-              event.preventDefault()
-              onNavigate("/orders")
-            }}
-          >
-            <ArrowLeft aria-hidden="true" />
-            {t("orders.backToOrders")}
-          </a>
-          {accountNavigation}
-        </div>
+      <div className="mx-auto grid max-w-6xl gap-5 px-4 py-4 sm:px-6 lg:px-8">
+        <PageNav
+          accountNavigation={accountNavigation}
+          onNavigate={onNavigate}
+          backTo={isAdmin ? queuePath : "/orders"}
+          label={t(isAdmin ? "orders.backToQueue" : "orders.backToOrders")}
+        />
 
         {orderQuery.isPending ? (
           <section
@@ -59,19 +57,21 @@ export function OrderDetailPage({
             role="alert"
           >
             <p className="text-sm text-destructive">
-              {t("orders.detailFailed")}
+              {t(missing ? "orders.missing" : "orders.detailFailed")}
             </p>
-            <Button
-              onClick={() => void orderQuery.refetch()}
-              size="sm"
-              variant="outline"
-            >
-              {t("catalog.retry")}
-            </Button>
+            {!missing && (
+              <Button
+                onClick={() => void orderQuery.refetch()}
+                size="sm"
+                variant="outline"
+              >
+                {t("catalog.retry")}
+              </Button>
+            )}
           </section>
         ) : (
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-            <div className="grid gap-8">
+            <div className="grid min-w-0 gap-5">
               <header>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="border border-border bg-muted px-2 py-1 text-xs font-medium">
@@ -89,97 +89,18 @@ export function OrderDetailPage({
                 </h1>
               </header>
 
-              <dl className="grid grid-cols-2 border border-border sm:grid-cols-4">
-                {[
-                  [
-                    t("orders.period"),
-                    `${orderQuery.data.rentalStartDate} – ${orderQuery.data.rentalEndDate}`,
-                  ],
-                  [
-                    t("orders.rentalDays"),
-                    t("orders.days", { count: orderQuery.data.rentalDays }),
-                  ],
-                  [
-                    t("orders.rent"),
-                    money.format(Number(orderQuery.data.subtotalAmount)),
-                  ],
-                  [
-                    t("orders.totalDue"),
-                    money.format(Number(orderQuery.data.totalDueAmount)),
-                  ],
-                ].map(([label, value]) => (
-                  <div
-                    className="border-r border-b border-border p-4 last:border-r-0 sm:border-b-0"
-                    key={label}
-                  >
-                    <dt className="text-xs text-muted-foreground">{label}</dt>
-                    <dd className="mt-1 font-medium break-words tabular-nums">
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-
-              {orderQuery.data.allocatedUnit ? (
-                <section className="border border-border bg-card p-5 text-card-foreground">
-                  <h2 className="text-lg font-semibold">
-                    {t("orders.allocatedUnit")}
-                  </h2>
-                  <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-                    <div>
-                      <dt className="text-muted-foreground">
-                        {t("orders.assetTag")}
-                      </dt>
-                      <dd className="mt-1 font-medium break-all">
-                        {orderQuery.data.allocatedUnit.assetTag}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">
-                        {t("orders.serialNumber")}
-                      </dt>
-                      <dd className="mt-1 font-medium break-all">
-                        {orderQuery.data.allocatedUnit.serialNumber ??
-                          t("orders.serialNotRecorded")}
-                      </dd>
-                    </div>
-                  </dl>
-                </section>
-              ) : null}
-
               <section>
-                <h2 className="text-lg font-semibold">
-                  {t("orders.timeline")}
-                </h2>
-                <ol className="mt-4 border-t border-border">
-                  {orderQuery.data.events.map((event) => (
-                    <li
-                      className="grid gap-1 border-b border-border py-4 sm:grid-cols-[10rem_minmax(0,1fr)]"
-                      key={event.id}
-                    >
-                      <time
-                        className="text-sm text-muted-foreground"
-                        dateTime={event.createdAt}
-                      >
-                        {new Intl.DateTimeFormat(locale, {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        }).format(new Date(event.createdAt))}
-                      </time>
-                      <div>
-                        <p className="font-medium">
-                          {getOrderEventTitle(event, t)}
-                        </p>
-                        {event.description ? (
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {event.description}
-                          </p>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                <p className="mb-3 text-sm text-muted-foreground tabular-nums">
+                  {t("orders.period")} · {orderQuery.data.rentalStartDate} –{" "}
+                  {orderQuery.data.rentalEndDate}
+                </p>
+                <RentalAmounts amounts={orderQuery.data} />
               </section>
+
+              {isAdmin && (
+                <AllocatedUnit unit={orderQuery.data.allocatedUnit} />
+              )}
+              <OrderTimeline events={orderQuery.data.events} />
             </div>
 
             <aside className="grid gap-4 border border-border bg-card p-5 text-card-foreground lg:sticky lg:top-5">
@@ -187,37 +108,13 @@ export function OrderDetailPage({
                 <h2 className="text-lg font-semibold">
                   {t("orders.shippingTitle")}
                 </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t("orders.shippingNotice")}
-                </p>
+                {orderQuery.data.status === "pending" && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t("orders.shippingNotice")}
+                  </p>
+                )}
               </div>
-              <div className="flex items-start gap-3 text-sm">
-                <UserRound
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0"
-                />
-                <span>{orderQuery.data.shippingName}</span>
-              </div>
-              <div className="flex items-start gap-3 text-sm">
-                <Phone aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                <span>{orderQuery.data.shippingPhone}</span>
-              </div>
-              <div className="flex items-start gap-3 text-sm">
-                <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                <span className="break-words">
-                  {orderQuery.data.shippingAddress}
-                </span>
-              </div>
-              <dl className="border-t border-border pt-4 text-sm">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">
-                    {t("orders.deposit")}
-                  </dt>
-                  <dd className="font-medium tabular-nums">
-                    {money.format(Number(orderQuery.data.depositAmount))}
-                  </dd>
-                </div>
-              </dl>
+              <ShippingDetails order={orderQuery.data} />
             </aside>
           </div>
         )}

@@ -6,27 +6,16 @@ import type { PedalFilters } from "./pedals.types"
 const PEDALS_STALE_TIME_MS = 30_000
 const CATALOG_FILTERS_STALE_TIME_MS = 300_000
 
-function normalizeListFilters(filters: PedalFilters = {}): PedalFilters {
-  return {
-    type: filters.type,
-    toneTag: filters.toneTag,
-    q: filters.q?.trim() ?? "",
-    availableOnly: true,
-  }
-}
-
 export const pedalKeys = {
   list(filters: PedalFilters = {}) {
-    const normalized = normalizeListFilters(filters)
-
     return [
       "pedals",
       "list",
       {
-        type: normalized.type ?? null,
-        toneTag: normalized.toneTag ?? null,
-        q: normalized.q ?? "",
-        availableOnly: normalized.availableOnly ?? true,
+        type: filters.type,
+        toneTag: filters.toneTag,
+        q: filters.q?.trim() ?? "",
+        availableOnly: true,
       },
     ] as const
   },
@@ -39,11 +28,11 @@ export const pedalKeys = {
 }
 
 export function pedalsListQueryOptions(filters: PedalFilters = {}) {
-  const normalized = normalizeListFilters(filters)
+  const queryKey = pedalKeys.list(filters)
 
   return queryOptions({
-    queryKey: pedalKeys.list(normalized),
-    queryFn: ({ signal }) => listPedals(normalized, { signal }),
+    queryKey,
+    queryFn: ({ signal }) => listPedals(queryKey[2], { signal }),
     staleTime: PEDALS_STALE_TIME_MS,
   })
 }

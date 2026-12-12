@@ -1,10 +1,15 @@
 import * as React from "react"
 
+import { subscribeToNavigation } from "@/lib/navigation"
+
 import { LocaleContext } from "./LocaleContext"
-import { readInitialLocale, translate, type Locale, type Translate } from "./translation"
+import { readInitialLocale, translate, type Translate } from "./translation"
 
 export function LocaleProvider({ children }: { children: React.ReactNode }) {
-  const [locale] = React.useState<Locale>(readInitialLocale)
+  const locale = React.useSyncExternalStore(
+    subscribeToNavigation,
+    readInitialLocale
+  )
 
   React.useEffect(() => {
     document.documentElement.lang = locale
@@ -15,10 +20,9 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
     [locale]
   )
 
-  const value = React.useMemo(
-    () => ({ locale, t }),
-    [locale, t]
-  )
+  const value = React.useMemo(() => ({ locale, t }), [locale, t])
 
-  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>
+  return (
+    <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>
+  )
 }

@@ -3,21 +3,24 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ClipboardCheck, UserRound } from "lucide-react"
 
 import { ApiError } from "@/api/http"
+import { AppLink } from "@/components/AppLink"
 import { Button } from "@/components/ui/button"
 import { ToneBoxBrand } from "@/features/pedals/ToneBoxBrand"
 import { useI18n } from "@/i18n/useI18n"
-import { shouldHandleClientNavigation } from "@/lib/navigation"
+import { preserveLocale } from "@/lib/navigation"
 
 import { devLogin, login } from "./api"
+import type { AuthRole, AuthUser } from "./auth.types"
 import { LoginBanner } from "./LoginBanner"
 import { resolvePostLoginDestination } from "./post-login-navigation"
-import { authKeys } from "./queries"
-import type { AuthRole } from "./auth.types"
+import { setSession } from "./queries"
 
 function getPostLoginDestination(role: AuthRole) {
   const returnTo = new URLSearchParams(window.location.search).get("returnTo")
 
-  return resolvePostLoginDestination(returnTo, role, window.location.origin)
+  return preserveLocale(
+    resolvePostLoginDestination(returnTo, role, window.location.origin)
+  )
 }
 
 export function LoginPage({
@@ -31,42 +34,30 @@ export function LoginPage({
   const queryClient = useQueryClient()
   const [username, setUsername] = React.useState("")
   const [password, setPassword] = React.useState("")
-  const [selectedRole, setSelectedRole] = React.useState<AuthRole | null>(null)
+  const onSuccess = (user: AuthUser) => {
+    setSession(queryClient, user)
+    onNavigate(getPostLoginDestination(user.role))
+  }
   const loginMutation = useMutation({
     mutationFn: (input: { username: string; password: string }) => login(input),
-    onSuccess: (user) => {
-      queryClient.setQueryData(authKeys.me(), user)
-      onNavigate(getPostLoginDestination(user.role))
-    },
+    onSuccess,
   })
   const devLoginMutation = useMutation({
     mutationFn: (role: AuthRole) => devLogin({ role }),
-    onSuccess: (user) => {
-      queryClient.setQueryData(authKeys.me(), user)
-      onNavigate(getPostLoginDestination(user.role))
-    },
+    onSuccess,
   })
   const loginErrorMessage =
     loginMutation.error instanceof ApiError &&
     loginMutation.error.code === "INVALID_CREDENTIALS"
       ? t("auth.invalidCredentials")
-      : loginMutation.error instanceof Error
-        ? loginMutation.error.message
-        : t("auth.loginFailed")
+      : t("auth.loginFailed")
   const devLoginErrorMessage =
     devLoginMutation.error instanceof ApiError &&
     devLoginMutation.error.code === "DEV_ACCOUNT_UNAVAILABLE"
       ? t("auth.devAccountUnavailable")
-      : devLoginMutation.error instanceof Error
-        ? devLoginMutation.error.message
-        : t("auth.devLoginFailed")
+      : t("auth.devLoginFailed")
   const panelClassName =
-    "grid w-full max-w-[26rem] gap-6 border border-border/80 bg-card/95 p-6 text-card-foreground shadow-2xl shadow-black/35 sm:p-8 lg:bg-card lg:shadow-none"
-
-  const handleDevLogin = (role: AuthRole) => {
-    setSelectedRole(role)
-    devLoginMutation.mutate(role)
-  }
+    "grid w-full max-w-[26rem] gap-6 border border-border/80 bg-card p-6 text-card-foreground sm:p-8"
 
   return (
     <main
@@ -96,14 +87,15 @@ export function LoginPage({
                 aria-label={t("auth.enterAsCustomer")}
                 className="h-auto min-h-32 flex-col items-start justify-start gap-3 p-4 text-left whitespace-normal"
                 disabled={devLoginMutation.isPending}
-                onClick={() => handleDevLogin("customer")}
+                onClick={() => devLoginMutation.mutate("customer")}
                 type="button"
                 variant="outline"
               >
                 <UserRound aria-hidden="true" className="size-5" />
                 <span className="grid gap-1">
                   <span className="text-base font-semibold">
-                    {devLoginMutation.isPending && selectedRole === "customer"
+                    {devLoginMutation.isPending &&
+                    devLoginMutation.variables === "customer"
                       ? t("auth.loggingInAsCustomer")
                       : t("auth.customerRole")}
                   </span>
@@ -117,14 +109,15 @@ export function LoginPage({
                 aria-label={t("auth.enterAsAdmin")}
                 className="h-auto min-h-32 flex-col items-start justify-start gap-3 p-4 text-left whitespace-normal"
                 disabled={devLoginMutation.isPending}
-                onClick={() => handleDevLogin("admin")}
+                onClick={() => devLoginMutation.mutate("admin")}
                 type="button"
                 variant="outline"
               >
                 <ClipboardCheck aria-hidden="true" className="size-5" />
                 <span className="grid gap-1">
                   <span className="text-base font-semibold">
-                    {devLoginMutation.isPending && selectedRole === "admin"
+                    {devLoginMutation.isPending &&
+                    devLoginMutation.variables === "admin"
                       ? t("auth.loggingInAsAdmin")
                       : t("auth.adminRole")}
                   </span>
@@ -144,20 +137,13 @@ export function LoginPage({
               </p>
             ) : null}
 
-            <a
-              className="justify-self-center text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            <AppLink
+              className="justify-self-center py-2 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
               href="/"
-              onClick={(event) => {
-                if (!shouldHandleClientNavigation(event)) {
-                  return
-                }
-
-                event.preventDefault()
-                onNavigate("/")
-              }}
+              onNavigate={onNavigate}
             >
               {t("auth.continueAsGuest")}
-            </a>
+            </AppLink>
           </div>
         ) : (
           <form
@@ -171,13 +157,17 @@ export function LoginPage({
               {t("auth.login")}
             </h2>
 
-            <label className="grid gap-2 text-sm font-medium" htmlFor="username">
+            <label
+              className="grid gap-2 text-sm font-medium"
+              htmlFor="username"
+            >
               {t("auth.username")}
               <input
                 autoComplete="username"
                 autoFocus
                 className="h-11 border border-input bg-background px-3 text-base transition-[border-color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
                 id="username"
+                maxLength={40}
                 name="username"
                 onChange={(event) => setUsername(event.target.value)}
                 required
@@ -185,12 +175,16 @@ export function LoginPage({
               />
             </label>
 
-            <label className="grid gap-2 text-sm font-medium" htmlFor="password">
+            <label
+              className="grid gap-2 text-sm font-medium"
+              htmlFor="password"
+            >
               {t("auth.password")}
               <input
                 autoComplete="current-password"
                 className="h-11 border border-input bg-background px-3 text-base transition-[border-color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
                 id="password"
+                maxLength={200}
                 name="password"
                 onChange={(event) => setPassword(event.target.value)}
                 required
@@ -213,9 +207,7 @@ export function LoginPage({
               disabled={loginMutation.isPending}
               type="submit"
             >
-              {loginMutation.isPending
-                ? t("auth.loggingIn")
-                : t("auth.login")}
+              {loginMutation.isPending ? t("auth.loggingIn") : t("auth.login")}
             </Button>
           </form>
         )}

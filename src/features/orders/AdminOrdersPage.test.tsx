@@ -73,6 +73,7 @@ describe("admin orders page", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.history.replaceState(null, "", "/admin/orders")
     currentOrder = order
     vi.mocked(listAdminOrders).mockImplementation(async (status) =>
       currentOrder.status === status ? [currentOrder] : []
@@ -121,12 +122,8 @@ describe("admin orders page", () => {
       })
       renderPage()
 
-      fireEvent.click(
-        await screen.findByRole("button", { name: filterLabel })
-      )
-      fireEvent.click(
-        await screen.findByRole("button", { name: actionLabel })
-      )
+      fireEvent.click(await screen.findByRole("button", { name: filterLabel }))
+      fireEvent.click(await screen.findByRole("button", { name: actionLabel }))
 
       await waitFor(() =>
         expect(transitionOrder).toHaveBeenCalledWith("10", targetStatus)
@@ -164,16 +161,28 @@ describe("admin orders page", () => {
       currentOrder = { ...order, status }
       renderPage()
 
-      fireEvent.click(
-        await screen.findByRole("button", { name: filterLabel })
-      )
+      fireEvent.click(await screen.findByRole("button", { name: filterLabel }))
 
-      expect(
-        await screen.findByText("当前状态无需进一步操作")
-      ).toBeInTheDocument()
+      const article = await screen.findByRole("article")
+      expect(article).toHaveTextContent("订单 10")
+      expect(article.querySelector("button")).toBeNull()
+      expect(new URLSearchParams(window.location.search).get("status")).toBe(
+        status
+      )
       expect(transitionOrder).not.toHaveBeenCalled()
     }
   )
+
+  it("restores a linked queue and clears stale feedback on status changes", async () => {
+    window.history.replaceState(null, "", "/admin/orders?status=confirmed")
+    currentOrder = { ...order, status: "confirmed" }
+    renderPage()
+    fireEvent.click(await screen.findByRole("button", { name: "开始备货" }))
+    expect(await screen.findByRole("status")).toHaveTextContent("备货中")
+    fireEvent.click(screen.getByRole("button", { name: "备货中" }))
+    expect(await screen.findByRole("article")).toHaveTextContent("订单 10")
+    expect(screen.queryByText("订单已更新为“备货中”")).not.toBeInTheDocument()
+  })
 
   it("keeps the order visible when stock changed before confirmation", async () => {
     vi.mocked(transitionOrder).mockRejectedValue(

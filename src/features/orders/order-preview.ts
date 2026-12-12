@@ -101,7 +101,8 @@ export function validateRentalRequest(
     errors.rentalEndDate = "orders.validation.endBeforeStart"
   }
 
-  if (input.shippingName.trim().length === 0) {
+  const nameLength = input.shippingName.trim().length
+  if (nameLength === 0 || nameLength > 80) {
     errors.shippingName = "orders.validation.shippingName"
   }
 

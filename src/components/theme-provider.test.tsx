@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest"
-import { cleanup, render, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ThemeProvider } from "./theme-provider"
@@ -46,5 +46,25 @@ describe("ThemeProvider", () => {
       "content",
       "#121212"
     )
+  })
+
+  it("still toggles when the browser blocks preference storage", async () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("unavailable")
+      },
+      setItem: () => {
+        throw new Error("unavailable")
+      },
+    })
+    render(
+      <ThemeProvider>
+        <input />
+      </ThemeProvider>
+    )
+    fireEvent.keyDown(document.querySelector("input")!, { key: "d" })
+    expect(document.documentElement).toHaveClass("light")
+    fireEvent.keyDown(document.body, { key: "d" })
+    await waitFor(() => expect(document.documentElement).toHaveClass("dark"))
   })
 })

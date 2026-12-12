@@ -118,8 +118,7 @@ function renderWithQueryClient(ui: React.ReactElement) {
 function expectCatalogResultGridLayout(grid: HTMLElement) {
   expect(grid).toHaveClass("grid")
   expect(grid).toHaveClass("sm:grid-cols-2")
-  expect(grid).toHaveClass("2xl:grid-cols-3")
-  expect(grid).not.toHaveClass("xl:grid-cols-3")
+  expect(grid).toHaveClass("xl:grid-cols-3")
   expect(grid).not.toHaveClass("grid-cols-4")
   expect(grid).not.toHaveClass("sm:grid-cols-4")
   expect(grid).not.toHaveClass("md:grid-cols-4")
@@ -174,10 +173,10 @@ describe("pedal feature components", () => {
       screen.queryByText("找到更接近你声音的效果器。")
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole("searchbox", { name: "搜索音色或型号" })
+      screen.getByRole("searchbox", { name: "搜索品牌或型号" })
     ).toHaveAttribute("name", "catalog-search")
     expect(
-      screen.getByRole("searchbox", { name: "搜索音色或型号" })
+      screen.getByRole("searchbox", { name: "搜索品牌或型号" })
     ).toHaveAttribute("autocomplete", "off")
 
     await screen.findByRole("link", { name: "Dispatch Master" })
@@ -216,7 +215,7 @@ describe("pedal feature components", () => {
     const results = screen.getByTestId("catalog-results")
     const grid = screen.getByTestId("catalog-grid")
     const search = screen.getByRole("searchbox", {
-      name: "搜索音色或型号",
+      name: "搜索品牌或型号",
     })
     const card = modelLink.closest("article")
     const heroHeaderInner = screen.getByRole("banner").firstElementChild
@@ -253,17 +252,17 @@ describe("pedal feature components", () => {
     const content = screen.getByTestId("catalog-content")
     const header = screen.getByRole("banner")
     const banner = screen.getByRole("img", {
-      name: "舞台上的吉他效果器踏板板",
+      name: "舞台上的吉他效果器踏板",
     })
     const search = screen.getByRole("searchbox", {
-      name: "搜索音色或型号",
+      name: "搜索品牌或型号",
     })
 
     expect(banner).toHaveAttribute("data-effect", "diamond")
     expect(hero).toHaveClass("w-full")
     expect(hero).toContainElement(header)
     expect(hero).toContainElement(banner)
-    expect(header).toHaveClass("absolute", "bg-transparent")
+    expect(header).toHaveClass("relative", "bg-transparent")
     expect(content).toContainElement(search)
     expect(hero).not.toContainElement(search)
     expect(screen.getByTestId("tonebox-brand-glass")).toHaveAttribute(
@@ -323,9 +322,18 @@ describe("pedal feature components", () => {
     )
     expect(
       screen.queryByRole("heading", {
-        name: "没有匹配这个声音方向的效果器。",
+        name: "没有找到匹配的效果器",
       })
     ).not.toBeInTheDocument()
+  })
+
+  it("keeps rentable results usable if only the filter metadata fails", async () => {
+    vi.mocked(getCatalogFilters).mockRejectedValue(new Error("filters offline"))
+    renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
+    expect(await screen.findByRole("alert")).toHaveTextContent("筛选项加载失败")
+    expect(
+      await screen.findByRole("link", { name: "Dispatch Master" })
+    ).toBeInTheDocument()
   })
 
   it("applies the Boss pedal type color to filters and card badges", async () => {
@@ -355,14 +363,37 @@ describe("pedal feature components", () => {
     renderWithQueryClient(<CatalogPage onNavigate={onNavigate} />)
 
     const detailLink = await screen.findByRole("link", {
-      name: "查看详情",
+      name: "Dispatch Master",
     })
+    expect(detailLink).toHaveTextContent("查看详情")
+    expect(
+      screen.getAllByRole("article")[0].querySelectorAll("a")
+    ).toHaveLength(1)
     expect(detailLink).toHaveAttribute("href", "/pedals/1")
     expect(screen.queryByText("查看与试听")).not.toBeInTheDocument()
 
     fireEvent.click(detailLink)
 
     expect(onNavigate).toHaveBeenCalledWith("/pedals/1")
+  })
+
+  it("updates the search URL immediately and sends one request after a burst of typing", async () => {
+    renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
+    await screen.findByRole("link", { name: "Dispatch Master" })
+    vi.mocked(listPedals).mockClear()
+    const input = screen.getByRole("searchbox")
+    for (const value of ["D", "Dis", "Dispatch"]) {
+      fireEvent.change(input, { target: { value } })
+    }
+    expect(new URLSearchParams(window.location.search).get("q")).toBe(
+      "Dispatch"
+    )
+    expect(listPedals).not.toHaveBeenCalled()
+    await waitFor(() => expect(listPedals).toHaveBeenCalledTimes(1))
+    expect(listPedals).toHaveBeenCalledWith(
+      expect.objectContaining({ q: "Dispatch" }),
+      expect.objectContaining({ signal: expect.any(Object) })
+    )
   })
 
   it("restores catalog filters from the URL and writes changes back", async () => {
@@ -375,7 +406,7 @@ describe("pedal feature components", () => {
     renderWithQueryClient(<CatalogPage onNavigate={vi.fn()} />)
 
     expect(
-      screen.getByRole("searchbox", { name: "搜索音色或型号" })
+      screen.getByRole("searchbox", { name: "搜索品牌或型号" })
     ).toHaveValue("ambient")
     expect(await screen.findByRole("button", { name: "延迟" })).toHaveAttribute(
       "aria-pressed",
@@ -486,7 +517,7 @@ describe("pedal feature components", () => {
     renderWithQueryClient(<CatalogPage onNavigate={onNavigate} />)
 
     fireEvent.click(
-      await screen.findByRole("link", { name: "查看 Boss RV-6 详情" })
+      await screen.findByRole("img", { name: "Boss RV-6：照片待补" })
     )
 
     expect(onNavigate).toHaveBeenCalledWith("/pedals/6")
@@ -542,6 +573,8 @@ describe("pedal feature components", () => {
     renderWithQueryClient(<PedalDetailPage id="6" onNavigate={vi.fn()} />)
 
     expect(await screen.findByText("照片待补")).toBeInTheDocument()
+    expect(screen.getAllByText("RV-6")).toHaveLength(1)
+    expect(screen.getByText("¥600.00")).toBeInTheDocument()
     expect(screen.queryByText("E.LEVEL")).not.toBeInTheDocument()
     expect(
       document.querySelector("svg[data-blueprint]")

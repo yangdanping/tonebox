@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { LocaleProvider } from "@/i18n/LocaleProvider"
@@ -57,7 +63,10 @@ function renderPage() {
   return render(
     <QueryClientProvider client={queryClient}>
       <LocaleProvider>
-        <AdminInventoryPage accountNavigation={<span>Account</span>} />
+        <AdminInventoryPage
+          onNavigate={vi.fn()}
+          accountNavigation={<span>Account</span>}
+        />
       </LocaleProvider>
     </QueryClientProvider>
   )
@@ -83,13 +92,20 @@ describe("admin inventory page", () => {
         name: "CODEX Admin Inventory Readonly Model",
       })
     ).toBeInTheDocument()
+    expect(
+      screen.getByRole("table", {
+        name: "CODEX Admin Inventory Readonly Model",
+      })
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole("columnheader")).toHaveLength(3)
+    expect(screen.getAllByRole("rowheader")).toHaveLength(3)
     expect(screen.getByText("目录已停用")).toBeInTheDocument()
     expect(screen.getByText("3 台单件")).toBeInTheDocument()
     expect(
       screen.getByText("CODEX_ADMIN_INVENTORY_A_20260812")
     ).toBeInTheDocument()
     expect(screen.getByText("CODEX-SERIAL-20260812")).toBeInTheDocument()
-    expect(screen.getAllByText("未补录厂家序列号")).toHaveLength(2)
+    expect(screen.getAllByText("未录入")).toHaveLength(2)
     expect(screen.getByText("可用")).toBeInTheDocument()
     expect(screen.getByText("维护中")).toBeInTheDocument()
     expect(screen.getByText("已退役")).toBeInTheDocument()
@@ -149,7 +165,7 @@ describe("admin inventory page", () => {
     expect(
       await screen.findByRole("heading", { name: "尚未登记单件" })
     ).toBeInTheDocument()
-    expect(screen.getByText("新增能力将在后续阶段提供。")).toBeInTheDocument()
+    expect(screen.queryByRole("table")).not.toBeInTheDocument()
   })
 
   it("localizes the read-only inventory for English admins", async () => {
@@ -162,9 +178,7 @@ describe("admin inventory page", () => {
     ).toBeInTheDocument()
     expect(await screen.findByText("Hidden from catalog")).toBeInTheDocument()
     expect(screen.getByText("3 physical units")).toBeInTheDocument()
-    expect(screen.getAllByText("Manufacturer serial not recorded")).toHaveLength(
-      2
-    )
+    expect(screen.getAllByText("Not recorded")).toHaveLength(2)
     expect(screen.getByText("Maintenance")).toBeInTheDocument()
   })
 })

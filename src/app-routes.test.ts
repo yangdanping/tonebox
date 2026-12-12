@@ -26,6 +26,9 @@ describe("resolveAppRoute", () => {
 
   it.each([
     "/pedals/0",
+    "/orders/0163",
+    "/pedals/01",
+    "/orders/" + "9".repeat(200),
     "/pedals/9223372036854775808",
     "/orders/not-a-number",
     "/orders/1/events",

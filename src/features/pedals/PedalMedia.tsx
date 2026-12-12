@@ -4,8 +4,8 @@ import { useI18n } from "@/i18n/useI18n"
 import { cn } from "@/lib/utils"
 
 import { getPedalMediaPresentation } from "./pedal-media"
-import type { Pedal } from "./pedals.types"
 import { PedalMediaPlaceholder } from "./PedalMediaPlaceholder"
+import type { Pedal } from "./pedals.types"
 
 export function PedalMedia({
   pedal,
@@ -38,8 +38,8 @@ export function PedalMedia({
     return (
       <figure
         className={cn(
-          "relative aspect-[4/3] w-full overflow-hidden border border-border bg-muted/35",
-          variant === "detail" ? "min-h-72 sm:min-h-96" : "min-h-36"
+          "relative aspect-[4/3] w-full overflow-hidden bg-muted/35",
+          variant === "detail" ? "border sm:max-h-[30rem]" : "max-h-72 grow"
         )}
         data-media-state={pedal.assetSource}
       >
@@ -68,6 +68,7 @@ export function PedalMedia({
 
   return (
     <PedalMediaPlaceholder
+      accentColor={presentation.accentColor}
       pedal={pedal}
       reason={
         pedal.imageUrl && failedImageUrl === pedal.imageUrl

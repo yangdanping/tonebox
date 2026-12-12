@@ -129,6 +129,19 @@ describe("App catalog", () => {
     window.history.replaceState(null, "", "/")
   })
 
+  it("rechecks the session when returning to a private page after sign-out elsewhere", async () => {
+    window.history.replaceState(null, "", "/admin/inventory")
+    vi.mocked(getCurrentUser).mockResolvedValueOnce(admin)
+    renderWithQueryClient(<App />)
+    await screen.findByRole("heading", { name: "单件库存" })
+    fireEvent(document, new Event("visibilitychange", { bubbles: true }))
+    await screen.findByRole("button", { name: "以运营人员身份进入" })
+    expect(window.location.pathname).toBe("/login")
+    expect(new URLSearchParams(window.location.search).get("returnTo")).toBe(
+      "/admin/inventory"
+    )
+  })
+
   it("loads and renders the catalog", async () => {
     renderWithQueryClient(<App />)
 
@@ -354,5 +367,39 @@ describe("App catalog", () => {
       await screen.findByRole("heading", { name: "无权访问" })
     ).toBeInTheDocument()
     expect(listPedalUnits).not.toHaveBeenCalled()
+  })
+
+  it("returns signed-in operators to their workspace without a second login", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(admin)
+    window.history.replaceState(null, "", "/login?lang=en&returnTo=%2Forders")
+    renderWithQueryClient(<App />)
+    await screen.findByRole("heading", { name: "Order management" })
+    expect(window.location.pathname + window.location.search).toBe(
+      "/admin/orders?lang=en"
+    )
+    expect(devLogin).not.toHaveBeenCalled()
+  })
+
+  it("returns to the filtered catalog after inspecting a pedal", async () => {
+    window.history.replaceState(null, "", "/?type=delay&lang=en")
+    renderWithQueryClient(<App />)
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Dispatch Master" })
+    )
+    fireEvent.click(
+      await screen.findByRole("link", { name: "Back to catalog" })
+    )
+    expect(
+      await screen.findByRole("button", { name: "Delay" })
+    ).toHaveAttribute("aria-pressed", "true")
+    expect(document.documentElement.lang).toBe("en-US")
+  })
+
+  it("offers a way back from forbidden routes", async () => {
+    vi.mocked(getCurrentUser).mockResolvedValue(customer)
+    window.history.replaceState(null, "", "/admin/inventory")
+    renderWithQueryClient(<App />)
+    fireEvent.click(await screen.findByRole("link", { name: "返回器材库" }))
+    expect(await screen.findByRole("searchbox")).toBeInTheDocument()
   })
 })

@@ -44,7 +44,7 @@ describe("requestData", () => {
     expect(fetcher).toHaveBeenCalledWith("http://tonebox.test/auth/login", {
       body: JSON.stringify({ username: "neo", password: "secret" }),
       credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers: new Headers({ "Content-Type": "application/json" }),
       method: "POST",
       signal,
     })
@@ -77,5 +77,30 @@ describe("requestData", () => {
       message: "Authentication required",
       details: { reason: "expired" },
     })
+  })
+
+  it.each([null, {}, { error: { message: "wrong response" } }])(
+    "rejects malformed success envelopes",
+    async (body) => {
+      await expect(
+        requestData("/pedals", {
+          baseUrl: "http://tonebox.test",
+          fetcher: async () => jsonResponse(body),
+        })
+      ).rejects.toMatchObject({ code: "INVALID_RESPONSE", status: 200 })
+    }
+  )
+
+  it("keeps Headers objects when serializing JSON", async () => {
+    const fetcher = vi.fn().mockResolvedValue(jsonResponse({ data: null }))
+    await requestData("/orders", {
+      baseUrl: "http://tonebox.test",
+      json: {},
+      headers: new Headers({ "Accept-Language": "en" }),
+      fetcher,
+    })
+    const headers = new Headers(fetcher.mock.calls[0][1].headers)
+    expect(headers.get("accept-language")).toBe("en")
+    expect(headers.get("content-type")).toBe("application/json")
   })
 })

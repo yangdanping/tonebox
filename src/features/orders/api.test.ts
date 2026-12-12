@@ -25,7 +25,7 @@ const order = {
 
 function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), {
-    headers: { "Content-Type": "application/json" },
+    headers: new Headers({ "Content-Type": "application/json" }),
   })
 }
 
@@ -39,7 +39,7 @@ describe("orders api", () => {
     expect(fetcher).toHaveBeenCalledWith("http://tonebox.test/orders", {
       body: JSON.stringify(input),
       credentials: "include",
-      headers: { "Content-Type": "application/json" },
+      headers: new Headers({ "Content-Type": "application/json" }),
       method: "POST",
     })
   })
@@ -97,7 +97,7 @@ describe("orders api", () => {
       {
         body: JSON.stringify({ status: "packing" }),
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: new Headers({ "Content-Type": "application/json" }),
         method: "PATCH",
       }
     )

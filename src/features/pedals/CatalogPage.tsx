@@ -2,7 +2,6 @@ import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   AlertCircle,
-  Boxes,
   ChevronDown,
   RefreshCw,
   Search,
@@ -11,12 +10,14 @@ import {
 
 import { AsciiImage } from "@/components/media/AsciiImage"
 import { Button } from "@/components/ui/button"
+import type { AuthUser } from "@/features/auth/auth.types"
+import { AuthNavigation } from "@/features/auth/AuthNavigation"
 import { useI18n } from "@/i18n/useI18n"
 import { cn } from "@/lib/utils"
 
 import { getPedalTypeLabel, getToneTagLabel } from "./pedal-copy"
-import { PedalCard } from "./PedalCard"
 import { getPedalTypeColorStyle } from "./pedal-type-colors"
+import { PedalCard } from "./PedalCard"
 import type { PedalFilters } from "./pedals.types"
 import { catalogFiltersQueryOptions, pedalsListQueryOptions } from "./queries"
 import { ToneBoxBrand } from "./ToneBoxBrand"
@@ -33,9 +34,9 @@ function readCatalogUrlState(): CatalogUrlState {
   const searchParams = new URLSearchParams(window.location.search)
 
   return {
-    query: searchParams.get("q") ?? "",
-    selectedToneTag: searchParams.get("tone") || undefined,
-    selectedType: searchParams.get("type") || undefined,
+    query: (searchParams.get("q") ?? "").slice(0, 120),
+    selectedToneTag: searchParams.get("tone")?.trim().slice(0, 60) || undefined,
+    selectedType: searchParams.get("type")?.trim().slice(0, 60) || undefined,
   }
 }
 
@@ -81,7 +82,7 @@ function FilterButton({
     <Button
       aria-pressed={active}
       className={cn(
-        "min-h-11 rounded-md px-4",
+        "min-h-11 rounded-md px-3 lg:min-h-9",
         pedalType && "hover:brightness-110",
         active &&
           !pedalType &&
@@ -98,52 +99,58 @@ function FilterButton({
 }
 
 export function CatalogPage({
-  accountNavigation,
+  currentUser = null,
+  isAuthLoading,
   onNavigate,
 }: {
-  accountNavigation?: React.ReactNode
+  currentUser?: AuthUser | null
+  isAuthLoading?: boolean
   onNavigate: (path: string) => void
 }) {
   const { t } = useI18n()
   const [urlState, setUrlState] =
     React.useState<CatalogUrlState>(readCatalogUrlState)
   const [filtersExpanded, setFiltersExpanded] = React.useState(false)
-  const urlStateRef = React.useRef(urlState)
   const { query, selectedToneTag, selectedType } = urlState
   const activeFilterCount =
     Number(selectedType !== undefined) + Number(selectedToneTag !== undefined)
-  const deferredQuery = React.useDeferredValue(query)
-
-  const updateUrlState = React.useCallback(
-    (update: Partial<CatalogUrlState>, mode: "push" | "replace" = "push") => {
-      const next = { ...urlStateRef.current, ...update }
-      urlStateRef.current = next
-      writeCatalogUrlState(next, mode)
-      setUrlState(next)
-    },
-    []
-  )
+  const [searchTerm, setSearchTerm] = React.useState(query)
 
   React.useEffect(() => {
-    const handlePopState = () => {
-      const next = readCatalogUrlState()
-      urlStateRef.current = next
-      setUrlState(next)
-    }
+    if (query === searchTerm) return
+    const timer = window.setTimeout(
+      () => setSearchTerm(query),
+      query.trim() ? 200 : 0
+    )
+    return () => window.clearTimeout(timer)
+  }, [query, searchTerm])
 
+  function updateUrlState(
+    update: Partial<CatalogUrlState>,
+    mode: "push" | "replace" = "push"
+  ) {
+    const next = { ...urlState, ...update }
+    if (
+      next.query === query &&
+      next.selectedType === selectedType &&
+      next.selectedToneTag === selectedToneTag
+    )
+      return
+    writeCatalogUrlState(next, mode)
+    setUrlState(next)
+  }
+
+  React.useEffect(() => {
+    const handlePopState = () => setUrlState(readCatalogUrlState())
     window.addEventListener("popstate", handlePopState)
     return () => window.removeEventListener("popstate", handlePopState)
   }, [])
 
-  const filters = React.useMemo<PedalFilters>(
-    () => ({
-      type: selectedType,
-      toneTag: selectedToneTag,
-      q: deferredQuery.trim(),
-      availableOnly: true,
-    }),
-    [deferredQuery, selectedToneTag, selectedType]
-  )
+  const filters: PedalFilters = {
+    type: selectedType,
+    toneTag: selectedToneTag,
+    q: query.trim() ? searchTerm : "",
+  }
 
   const catalogFiltersQuery = useQuery(catalogFiltersQueryOptions())
   const pedalsQuery = useQuery(pedalsListQueryOptions(filters))
@@ -156,17 +163,17 @@ export function CatalogPage({
     ? t("catalog.filtersFailed")
     : t("catalog.requestFailed")
 
-  const refreshPedals = React.useCallback(() => {
-    void catalogFiltersQuery.refetch()
-    void pedalsQuery.refetch()
-  }, [catalogFiltersQuery, pedalsQuery])
+  function refreshPedals() {
+    if (catalogFiltersQuery.error) void catalogFiltersQuery.refetch()
+    if (pedalsQuery.error) void pedalsQuery.refetch()
+  }
 
-  const isLoading = catalogFiltersQuery.isPending || pedalsQuery.isPending
+  const isLoading = pedalsQuery.isPending
 
   return (
     <main className="min-h-svh bg-background text-foreground" id="main-content">
       <section
-        className="relative isolate w-full overflow-hidden bg-black"
+        className="relative isolate min-h-40 w-full overflow-hidden bg-black sm:min-h-48 lg:min-h-56"
         data-testid="catalog-hero"
       >
         <AsciiImage
@@ -174,36 +181,32 @@ export function CatalogPage({
           background="#070707"
           backdropOpacity={0.28}
           cellSize={10}
-          className="aspect-[4/3] min-h-72 border-0 sm:aspect-[16/7] lg:aspect-[16/5]"
+          className="absolute inset-0 aspect-auto h-full"
           contrast={1.22}
           fetchPriority="high"
           focalPoint={CATALOG_HERO_FOCAL_POINT}
           loading="eager"
           src="/images/home/tonebox-pedalboard.jpg"
         />
-        <header className="absolute inset-x-0 top-0 z-10 bg-transparent text-white">
-          <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <header className="relative z-10 bg-transparent bg-linear-to-b from-black/85 via-black/65 to-transparent pb-6 text-white">
+          <div className="mx-auto flex w-full max-w-[96rem] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-4 sm:px-6 lg:px-8">
             <ToneBoxBrand appearance="overlay" className="drop-shadow-md" />
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <div
-                aria-live="polite"
-                className="flex items-center gap-2 text-sm text-white/85 drop-shadow-sm"
-              >
-                <Boxes aria-hidden="true" className="size-4" />
-                <span>{t("catalog.loaded", { count: pedals.length })}</span>
-              </div>
-              {accountNavigation}
-            </div>
+            <AuthNavigation
+              appearance="overlay"
+              isLoading={isAuthLoading}
+              onNavigate={onNavigate}
+              user={currentUser}
+            />
           </div>
         </header>
       </section>
 
       <div
-        className="mx-auto grid w-full max-w-[96rem] gap-7 px-4 py-7 sm:px-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8"
+        className="mx-auto grid w-full max-w-[96rem] gap-4 px-4 py-4 sm:px-6 sm:py-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8"
         data-testid="catalog-content"
       >
         <aside
-          className="grid gap-5 lg:sticky lg:top-6 lg:self-start"
+          className="grid gap-3 lg:sticky lg:top-6 lg:gap-5 lg:self-start"
           data-testid="catalog-controls"
         >
           <section className="grid gap-3">
@@ -218,7 +221,8 @@ export function CatalogPage({
                 />
                 <input
                   autoComplete="off"
-                  className="h-12 w-full bg-transparent px-9 text-sm outline-none placeholder:text-muted-foreground"
+                  className="h-11 w-full bg-transparent pr-2 pl-9 text-base outline-none placeholder:text-muted-foreground lg:text-sm"
+                  maxLength={120}
                   name="catalog-search"
                   onChange={(event) =>
                     updateUrlState({ query: event.target.value }, "replace")
@@ -326,9 +330,16 @@ export function CatalogPage({
         </aside>
 
         <div
-          className="grid min-w-0 content-start gap-5"
+          className="grid min-w-0 content-start gap-3"
           data-testid="catalog-results"
         >
+          <p
+            aria-live="polite"
+            className="text-sm text-muted-foreground empty:hidden"
+          >
+            {pedalsQuery.isSuccess &&
+              t("catalog.loaded", { count: pedals.length })}
+          </p>
           {error ? (
             <section
               className="flex flex-col items-start gap-3 border border-destructive/30 bg-destructive/10 p-4 text-sm"
@@ -353,15 +364,15 @@ export function CatalogPage({
             </section>
           ) : null}
 
-          {error ? null : isLoading ? (
+          {pedalsQuery.error ? null : isLoading ? (
             <section
               aria-label={t("catalog.loading")}
-              className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3"
+              className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
               role="status"
             >
               {[0, 1, 2].map((item) => (
                 <div className="grid border border-border" key={item}>
-                  <div className="aspect-[4/3] animate-pulse bg-muted motion-reduce:animate-none" />
+                  <div className="aspect-[4/3] max-h-72 animate-pulse bg-muted motion-reduce:animate-none" />
                   <div className="grid gap-4 p-5">
                     <div className="h-3 w-2/5 animate-pulse bg-muted motion-reduce:animate-none" />
                     <div className="h-8 w-4/5 animate-pulse bg-muted motion-reduce:animate-none" />
@@ -379,11 +390,26 @@ export function CatalogPage({
                 <p className="mt-2 text-sm text-muted-foreground">
                   {t("catalog.emptyBody")}
                 </p>
+                {query || activeFilterCount ? (
+                  <Button
+                    className="mt-4"
+                    variant="outline"
+                    onClick={() =>
+                      updateUrlState({
+                        query: "",
+                        selectedToneTag: undefined,
+                        selectedType: undefined,
+                      })
+                    }
+                  >
+                    {t("catalog.reset")}
+                  </Button>
+                ) : null}
               </div>
             </section>
           ) : (
             <section
-              className="grid gap-5 sm:grid-cols-2 2xl:grid-cols-3"
+              className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
               data-testid="catalog-grid"
             >
               {pedals.map((pedal) => (

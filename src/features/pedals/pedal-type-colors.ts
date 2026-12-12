@@ -31,34 +31,24 @@ export type PedalTypeThemeStyle = PedalTypeColorStyle & {
   borderColor: string
 }
 
-export function getPedalTypeColor(slug: string) {
-  const normalizedSlug = slug.trim().toLowerCase()
-  const colorName =
-    normalizedSlug in PEDAL_TYPE_COLOR_ALIASES
-      ? PEDAL_TYPE_COLOR_ALIASES[
-          normalizedSlug as keyof typeof PEDAL_TYPE_COLOR_ALIASES
-        ]
-      : normalizedSlug
+function colorName(slug: string) {
+  const key = slug.trim().toLowerCase()
+  const name = Object.hasOwn(PEDAL_TYPE_COLOR_ALIASES, key)
+    ? PEDAL_TYPE_COLOR_ALIASES[key as keyof typeof PEDAL_TYPE_COLOR_ALIASES]
+    : key
+  return Object.hasOwn(PEDAL_TYPE_COLORS, name)
+    ? (name as PedalTypeColorName)
+    : null
+}
 
-  return (
-    PEDAL_TYPE_COLORS[colorName as PedalTypeColorName] ??
-    DEFAULT_PEDAL_TYPE_COLOR
-  )
+export function getPedalTypeColor(slug: string) {
+  const key = colorName(slug)
+  return key ? PEDAL_TYPE_COLORS[key] : DEFAULT_PEDAL_TYPE_COLOR
 }
 
 export function getPedalTypeDisplayColor(slug: string) {
-  const normalizedSlug = slug.trim().toLowerCase()
-  const colorName =
-    normalizedSlug in PEDAL_TYPE_COLOR_ALIASES
-      ? PEDAL_TYPE_COLOR_ALIASES[
-          normalizedSlug as keyof typeof PEDAL_TYPE_COLOR_ALIASES
-        ]
-      : normalizedSlug
-
-  return (
-    PEDAL_TYPE_DISPLAY_COLORS[colorName as PedalTypeColorName] ??
-    DEFAULT_PEDAL_TYPE_COLOR
-  )
+  const key = colorName(slug)
+  return key ? PEDAL_TYPE_DISPLAY_COLORS[key] : DEFAULT_PEDAL_TYPE_COLOR
 }
 
 export function getPedalTypeColorStyle(
@@ -76,11 +66,7 @@ export function getPedalTypeColorStyle(
     borderColor: active
       ? color
       : `color-mix(in srgb, ${color} 52%, transparent)`,
-    color: active
-      ? isReverb
-        ? "#f8fafc"
-        : "#171717"
-      : "var(--foreground)",
+    color: active ? (isReverb ? "#f8fafc" : "#171717") : "var(--foreground)",
   }
 }
 
